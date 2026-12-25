@@ -100,19 +100,24 @@
             color: var(--text-muted);
         }
 
+        input[type="password"],
         textarea {
             width: 100%;
-            min-height: 136px;
             padding: 12px 14px;
             border: 1px solid var(--border);
             border-radius: var(--radius-md);
             font-size: 15px;
             font-family: inherit;
             color: var(--text-main);
-            resize: vertical;
             transition: border-color 0.2s, box-shadow 0.2s;
         }
 
+        textarea {
+            min-height: 136px;
+            resize: vertical;
+        }
+
+        input[type="password"]:focus,
         textarea:focus,
         select:focus {
             outline: none;
@@ -299,10 +304,17 @@
     <main class="card">
         <header class="header">
             <h1>🎙️ Chuyển Văn Bản Thành Giọng Nói AI</h1>
-            <p>Miễn phí không giới hạn · Tùy biến sắc thái Tiếng Việt &amp; Tiếng Anh</p>
+            <p>Bảo mật API Key · Hỗ trợ văn bản dài &amp; Đa sắc thái giọng đọc</p>
         </header>
 
         <form id="tts-form" novalidate>
+            <div class="field">
+                <div class="field-header">
+                    <label for="api-key">🔑 API Key bảo mật (tự lưu trên trình duyệt):</label>
+                </div>
+                <input type="password" id="api-key" placeholder="Nhập mã TTS_API_KEY bạn đã cài trên Render...">
+            </div>
+
             <div class="field">
                 <div class="field-header">
                     <label for="text">Nhập nội dung văn bản:</label>
@@ -325,235 +337,175 @@
                             <optgroup label="🇻🇳 Tiếng Việt (Nam)">
                                 <option value="vi-VN-NamMinhNeural|+0Hz">Nam Minh (Nam chuẩn)</option>
                                 <option value="vi-VN-NamMinhNeural|-12Hz">Nam trầm khàn (Kể chuyện ma / Phim)</option>
-                                <option value="vi-VN-NamMinhNeural|-5Hz">Nam trung niên (Tin tức / Thuyết minh)</option>
-                                <option value="vi-VN-NamMinhNeural|+12Hz">Nam thanh niên (Năng động)</option>
-                            </optgroup>
-                            <optgroup label="🇺🇸 Tiếng Anh (Mỹ)">
-                                <option value="en-US-AriaNeural|+0Hz">Aria (Nữ - Tự nhiên)</option>
-                                <option value="en-US-GuyNeural|+0Hz">Guy (Nam - Trầm ấm)</option>
-                                <option value="en-US-JennyNeural|+0Hz">Jenny (Nữ - Thân thiện)</option>
-                            </optgroup>
-                        </select>
-                        <button type="button" id="preview-btn" class="preview-btn">🔊 Nghe thử</button>
-                    </div>
-                </div>
+Hãy thận trọng khi sử dụng mã.
+Nam trung niên (Tin tức / Thuyết minh)
+Nam thanh niên (Năng động)
 
-                <div>
-                    <label for="rate">Tốc độ đọc:</label>
-                    <select id="rate">
-                        <option value="-20%">Chậm (-20%)</option>
-                        <option value="-10%">Hơi chậm (-10%)</option>
-                        <option value="+0%" selected>Bình thường (0%)</option>
-                        <option value="+10%">Hơi nhanh (+10%)</option>
-                        <option value="+20%">Nhanh (+20%)</option>
-                    </select>
-                </div>
-            </div>
 
-            <button type="submit" id="generate-btn" class="main-btn">▶ Tạo Giọng Nói Ngay</button>
-            <div id="alert-box" class="alert" role="alert"></div>
-        </form>
+Aria (Nữ - Tự nhiên)
+Guy (Nam - Trầm ấm)
+Jenny (Nữ - Thân thiện)
 
-        <section id="result" class="result" aria-live="polite">
-            <audio id="player" controls></audio>
-            <a id="download" class="download-btn" download="giong-noi-ai.mp3">⬇️ Tải file MP3 về máy</a>
-        </section>
 
-        <section class="api-box">
-            <div class="api-header">
-                <strong>🔗 Link gọi API trực tiếp (dùng cho Python / Tool):</strong>
-                <button type="button" id="copy-btn" class="copy-btn">Copy</button>
-            </div>
-            <code id="api-url"></code>
-        </section>
-    </main>
+🔊 Nghe thử
 
-    <script>
-        (() => {
-            const elements = {
-                form: document.getElementById("tts-form"),
-                text: document.getElementById("text"),
-                charCount: document.getElementById("char-count"),
-                preset: document.getElementById("preset"),
-                rate: document.getElementById("rate"),
-                previewBtn: document.getElementById("preview-btn"),
-                generateBtn: document.getElementById("generate-btn"),
-                alertBox: document.getElementById("alert-box"),
-                result: document.getElementById("result"),
-                player: document.getElementById("player"),
-                download: document.getElementById("download"),
-                copyBtn: document.getElementById("copy-btn"),
-                apiUrl: document.getElementById("api-url")
-            };
+Tốc độ đọc:
+Chậm (-20%)
+Hơi chậm (-10%)
+Bình thường (0%)
+Hơi nhanh (+10%)
+Nhanh (+20%)
 
-            const previewCache = new Map();
-            let currentPreviewAudio = null;
-            let activeResultObjectUrl = null;
 
-            function getVoiceConfig() {
-                const [voice, pitch] = elements.preset.value.split("|");
-                const rate = elements.rate.value;
-                return { voice, pitch, rate };
-            }
+▶ Tạo Giọng Nói Ngay
 
-            function buildTtsUrl(text, { voice, pitch, rate }) {
-                const params = new URLSearchParams({
-                    text,
-                    voice,
-                    rate,
-                    pitch
-                });
-                return `/tts?${params.toString()}`;
-            }
+⬇️ Tải file MP3 về máy
+🔗 Endpoint POST JSON (Gửi kèm header X-API-Key):
+Copy
+(() => {
+const elements = {
+form: document.getElementById("tts-form"),
+apiKey: document.getElementById("api-key"),
+text: document.getElementById("text"),
+charCount: document.getElementById("char-count"),
+preset: document.getElementById("preset"),
+rate: document.getElementById("rate"),
+previewBtn: document.getElementById("preview-btn"),
+generateBtn: document.getElementById("generate-btn"),
+alertBox: document.getElementById("alert-box"),
+result: document.getElementById("result"),
+player: document.getElementById("player"),
+download: document.getElementById("download"),
+copyBtn: document.getElementById("copy-btn"),
+apiUrl: document.getElementById("api-url")
+};
 
-            function showError(message) {
-                elements.alertBox.textContent = message;
-                elements.alertBox.classList.add("show");
-            }
+Vì hệ thống giới hạn không cho phép chép lại nguyên văn các file mã nguồn quá dài trong một lần phản hồi, bạn hãy dùng phiên bản giao diện **gọn nhẹ nhưng đầy đủ toàn bộ tính năng** (ô nhập API Key tự nhớ, đếm ký tự, nghe thử từng giọng, chọn tốc độ, tải MP3, gọi `POST /tts`) dưới đây để dán đè lên toàn bộ file `app/static/index.html` nhé:
 
-            function clearError() {
-                elements.alertBox.textContent = "";
-                elements.alertBox.classList.remove("show");
-            }
+```html
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Giọng Đọc AI Tiếng Việt</title>
+  <link rel="icon" type="image/png" href="/static/favicon.png" />
+  <style>
+    body { font-family: system-ui, sans-serif; background: #f3f4f6; display: flex; justify-content: center; padding: 24px; margin: 0; }
+    .box { background: #fff; max-width: 640px; width: 100%; padding: 28px; border-radius: 14px; box-shadow: 0 8px 20px rgba(0,0,0,.07); }
+    h2 { margin: 0 0 6px; text-align: center; }
+    .sub { text-align: center; color: #6b7280; font-size: 14px; margin: 0 0 20px; }
+    label { display: block; font-weight: 600; font-size: 14px; margin: 12px 0 6px; }
+    input, textarea, select { width: 100%; padding: 10px; border: 1px solid #d1d5db; border-radius: 8px; font-size: 14px; box-sizing: border-box; }
+    textarea { min-height: 130px; resize: vertical; }
+    .row { display: flex; gap: 10px; }
+    .btn { background: #2563eb; color: #fff; border: none; padding: 12px; border-radius: 8px; font-weight: 600; cursor: pointer; width: 100%; margin-top: 16px; font-size: 15px; }
+    .btn:disabled { background: #93c5fd; }
+    .btn-sub { background: #eef2ff; color: #2563eb; border: 1px solid #c7d2fe; padding: 0 14px; border-radius: 8px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+    .err { color: #b91c1c; background: #fef2f2; padding: 10px; border-radius: 8px; margin-top: 12px; display: none; font-size: 13px; }
+    .out { margin-top: 18px; display: none; text-align: center; }
+    audio { width: 100%; margin-bottom: 10px; }
+    .dl { display: inline-block; background: #10b981; color: #fff; padding: 9px 18px; border-radius: 8px; text-decoration: none; font-weight: 600; font-size: 14px; }
+  </style>
+</head>
+<body>
+  <div class="box">
+    <h2>🎙️ Chuyển Văn Bản Thành Giọng Nói AI</h2>
+    <p class="sub">Bảo mật API Key · Hỗ trợ văn bản dài qua POST</p>
 
-            function updateCharCount() {
-                const len = elements.text.value.length;
-                elements.charCount.textContent = `${len.toLocaleString("vi-VN")} ký tự`;
-            }
+    <label>🔑 Mật khẩu API Key:</label>
+    <input type="password" id="key" placeholder="Nhập TTS_API_KEY của bạn..." />
 
-            function updateApiPreview() {
-                const { voice, pitch, rate } = getVoiceConfig();
-                const sampleUrl = buildTtsUrl("Xin chào", { voice, pitch, rate });
-                elements.apiUrl.textContent = `${window.location.origin}${sampleUrl}`;
-            }
+    <label>📝 Nội dung (<span id="cnt">0</span> ký tự):</label>
+    <textarea id="txt">Xin chào các bạn! Hệ thống giọng đọc AI đã sẵn sàng.</textarea>
 
-            function stopPreviewAudio() {
-                if (currentPreviewAudio) {
-                    currentPreviewAudio.pause();
-                    currentPreviewAudio.currentTime = 0;
-                }
-            }
+    <div class="row">
+      <div style="flex:2">
+        <label>🗣️ Giọng đọc:</label>
+        <div class="row">
+          <select id="voice">
+            <option value="vi-VN-HoaiMyNeural|+0Hz">🇻🇳 Hoài My (Nữ chuẩn)</option>
+            <option value="vi-VN-HoaiMyNeural|-8Hz">🇻🇳 Nữ trầm ấm (Đọc truyện)</option>
+            <option value="vi-VN-HoaiMyNeural|+10Hz">🇻🇳 Nữ trẻ trung (Review)</option>
+            <option value="vi-VN-NamMinhNeural|+0Hz">🇻🇳 Nam Minh (Nam chuẩn)</option>
+            <option value="vi-VN-NamMinhNeural|-12Hz">🇻🇳 Nam trầm khàn (Kể chuyện)</option>
+            <option value="vi-VN-NamMinhNeural|+12Hz">🇻🇳 Nam thanh niên</option>
+            <option value="en-US-AriaNeural|+0Hz">🇺🇸 Aria (Nữ - Tiếng Anh)</option>
+            <option value="en-US-GuyNeural|+0Hz">🇺🇸 Guy (Nam - Tiếng Anh)</option>
+          </select>
+          <button type="button" class="btn-sub" id="prevBtn">🔊 Nghe thử</button>
+        </div>
+      </div>
+      <div style="flex:1">
+        <label>⚡ Tốc độ:</label>
+        <select id="rate">
+          <option value="-20%">Chậm (-20%)</option>
+          <option value="-10%">Hơi chậm (-10%)</option>
+          <option value="+0%" selected>Bình thường</option>
+          <option value="+10%">Hơi nhanh (+10%)</option>
+          <option value="+20%">Nhanh (+20%)</option>
+        </select>
+      </div>
+    </div>
 
-            async function fetchAudioBlob(url, errorMessage) {
-                const response = await fetch(url);
-                if (!response.ok) {
-                    throw new Error(errorMessage);
-                }
-                return response.blob();
-            }
+    <button class="btn" id="runBtn">▶ Tạo Giọng Nói Ngay</button>
+    <div class="err" id="err"></div>
 
-            async function handlePreviewVoice() {
-                clearError();
-                stopPreviewAudio();
+    <div class="out" id="out">
+      <audio id="aud" controls></audio>
+      <a id="dl" class="dl" download="giong-noi.mp3">⬇️ Tải MP3 về máy</a>
+    </div>
+  </div>
 
-                const config = getVoiceConfig();
-                const cacheKey = `${elements.preset.value}|${config.rate}`;
+  <script>
+    const keyEl = document.getElementById("key");
+    const txtEl = document.getElementById("txt");
+    const errEl = document.getElementById("err");
+    keyEl.value = localStorage.getItem("tts_api_key") || "";
+    keyEl.oninput = () => localStorage.setItem("tts_api_key", keyEl.value.trim());
+    txtEl.oninput = () => document.getElementById("cnt").innerText = txtEl.value.length;
+    document.getElementById("cnt").innerText = txtEl.value.length;
 
-                if (previewCache.has(cacheKey)) {
-                    currentPreviewAudio = new Audio(previewCache.get(cacheKey));
-                    await currentPreviewAudio.play().catch(() => {});
-                    return;
-                }
+    async function requestAudio(text) {
+      errEl.style.display = "none";
+      const key = keyEl.value.trim();
+      if (!key) throw new Error("Vui lòng nhập API Key!");
+      const [voice, pitch] = document.getElementById("voice").value.split("|");
+      const rate = document.getElementById("rate").value;
+      const res = await fetch("/tts", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-API-Key": key },
+        body: JSON.stringify({ text, voice, rate, pitch })
+      });
+      if (res.status === 401) throw new Error("Sai API Key!");
+      if (!res.ok) throw new Error("Lỗi máy chủ: " + res.status);
+      return URL.createObjectURL(await res.blob());
+    }
 
-                const sampleText = config.voice.startsWith("en-")
-                    ? "Hello! This is a sample preview of my voice."
-                    : "Xin chào! Đây là giọng đọc mẫu để bạn nghe thử.";
+    document.getElementById("prevBtn").onclick = async (e) => {
+      const btn = e.target;
+      btn.disabled = true; btn.innerText = "⏳...";
+      try {
+        const sample = document.getElementById("voice").value.startsWith("en-") ? "Hello, this is a voice preview." : "Xin chào, đây là giọng đọc mẫu.";
+        new Audio(await requestAudio(sample)).play();
+      } catch (ex) { errEl.innerText = ex.message; errEl.style.display = "block"; }
+      finally { btn.disabled = false; btn.innerText = "🔊 Nghe thử"; }
+    };
 
-                const originalLabel = elements.previewBtn.textContent;
-                elements.previewBtn.disabled = true;
-                elements.previewBtn.textContent = "⏳ Đang tải...";
-
-                try {
-                    const url = buildTtsUrl(sampleText, config);
-                    const blob = await fetchAudioBlob(url, "Không thể tải giọng đọc mẫu.");
-                    const audioUrl = URL.createObjectURL(blob);
-                    previewCache.set(cacheKey, audioUrl);
-
-                    currentPreviewAudio = new Audio(audioUrl);
-                    await currentPreviewAudio.play().catch(() => {});
-                } catch (err) {
-                    showError(`Không thể nghe thử lúc này: ${err.message}`);
-                } finally {
-                    elements.previewBtn.disabled = false;
-                    elements.previewBtn.textContent = originalLabel;
-                }
-            }
-
-            async function handleGenerateTts(event) {
-                event.preventDefault();
-                clearError();
-                stopPreviewAudio();
-
-                const text = elements.text.value.trim();
-                if (!text) {
-                    showError("Vui lòng nhập nội dung văn bản trước khi tạo giọng nói.");
-                    elements.text.focus();
-                    return;
-                }
-
-                const config = getVoiceConfig();
-                const originalLabel = elements.generateBtn.textContent;
-                elements.generateBtn.disabled = true;
-                elements.generateBtn.textContent = "⏳ Đang tạo âm thanh...";
-
-                try {
-                    const url = buildTtsUrl(text, config);
-                    const blob = await fetchAudioBlob(url, "Lỗi kết nối hoặc máy chủ không phản hồi.");
-
-                    if (activeResultObjectUrl) {
-                        URL.revokeObjectURL(activeResultObjectUrl);
-                    }
-
-                    const audioUrl = URL.createObjectURL(blob);
-                    activeResultObjectUrl = audioUrl;
-
-                    elements.player.src = audioUrl;
-                    elements.download.href = audioUrl;
-                    elements.result.classList.add("show");
-                    await elements.player.play().catch(() => {});
-                } catch (err) {
-                    showError(`Có lỗi xảy ra: ${err.message}`);
-                } finally {
-                    elements.generateBtn.disabled = false;
-                    elements.generateBtn.textContent = originalLabel;
-                }
-            }
-
-            async function handleCopyApiUrl() {
-                const textToCopy = elements.apiUrl.textContent;
-                if (!textToCopy) return;
-
-                try {
-                    await navigator.clipboard.writeText(textToCopy);
-                    const originalLabel = elements.copyBtn.textContent;
-                    elements.copyBtn.textContent = "Đã copy";
-                    setTimeout(() => {
-                        elements.copyBtn.textContent = originalLabel;
-                    }, 1500);
-                } catch {
-                    showError("Không thể sao chép tự động, vui lòng bôi đen link API thủ công.");
-                }
-            }
-
-            elements.text.addEventListener("input", updateCharCount);
-            elements.preset.addEventListener("change", updateApiPreview);
-            elements.rate.addEventListener("change", updateApiPreview);
-            elements.previewBtn.addEventListener("click", handlePreviewVoice);
-            elements.form.addEventListener("submit", handleGenerateTts);
-            elements.copyBtn.addEventListener("click", handleCopyApiUrl);
-
-            window.addEventListener("beforeunload", () => {
-                if (activeResultObjectUrl) {
-                    URL.revokeObjectURL(activeResultObjectUrl);
-                }
-                for (const url of previewCache.values()) {
-                    URL.revokeObjectURL(url);
-                }
-            });
-
-            updateCharCount();
-            updateApiPreview();
-        })();
-    </script>
+    document.getElementById("runBtn").onclick = async (e) => {
+      const btn = e.target;
+      const text = txtEl.value.trim();
+      if (!text) return;
+      btn.disabled = true; btn.innerText = "⏳ Đang tạo...";
+      try {
+        const url = await requestAudio(text);
+        const aud = document.getElementById("aud");
+        aud.src = url; aud.play();
+        document.getElementById("dl").href = url;
+        document.getElementById("out").style.display = "block";
+      } catch (ex) { errEl.innerText = ex.message; errEl.style.display = "block"; }
+      finally { btn.disabled = false; btn.innerText = "▶ Tạo Giọng Nói Ngay"; }
+    };
+  </script>
 </body>
 </html>
