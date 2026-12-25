@@ -1,663 +1,287 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="vi">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Giọng Đọc AI Tiếng Việt Miễn Phí</title>
-    <link rel="icon" type="image/png" href="/static/favicon.png">
-    <style>
-        :root {
-            --bg-page: #f3f4f6;
-            --bg-card: #ffffff;
-            --bg-soft: #f9fafb;
-            --bg-accent-soft: #eef2ff;
-            --bg-accent-hover: #dbeafe;
-            --primary: #2563eb;
-            --primary-hover: #1d4ed8;
-            --primary-disabled: #93c5fd;
-            --success: #10b981;
-            --success-hover: #059669;
-            --danger-bg: #fef2f2;
-            --danger-border: #fecaca;
-            --danger-text: #b91c1c;
-            --text-main: #111827;
-            --text-label: #374151;
-            --text-muted: #6b7280;
-            --border: #d1d5db;
-            --border-light: #e5e7eb;
-            --radius-lg: 16px;
-            --radius-md: 10px;
-            --radius-sm: 8px;
-            --shadow: 0 10px 25px rgba(0, 0, 0, 0.08);
-        }
-
-        *,
-        *::before,
-        *::after {
-            box-sizing: border-box;
-        }
-
-        body {
-            margin: 0;
-            padding: 20px;
-            min-height: 100vh;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            background: var(--bg-page);
-            color: var(--text-main);
-            font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-            line-height: 1.5;
-        }
-
-        .card {
-            width: 100%;
-            max-width: 680px;
-            padding: 32px;
-            background: var(--bg-card);
-            border-radius: var(--radius-lg);
-            box-shadow: var(--shadow);
-        }
-
-        .header {
-            text-align: center;
-            margin-bottom: 24px;
-        }
-
-        .header h1 {
-            margin: 0 0 8px;
-            font-size: 24px;
-            font-weight: 700;
-            color: var(--text-main);
-        }
-
-        .header p {
-            margin: 0;
-            font-size: 14px;
-            color: var(--text-muted);
-        }
-
-        .field {
-            margin-bottom: 18px;
-        }
-
-        .field-header {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            margin-bottom: 6px;
-        }
-
-        label {
-            display: block;
-            font-size: 14px;
-            font-weight: 600;
-            color: var(--text-label);
-        }
-
-        .char-count {
-            font-size: 12px;
-            color: var(--text-muted);
-        }
-
-        .input-group {
-            display: flex;
-            gap: 8px;
-            align-items: stretch;
-        }
-
-        .input-group input {
-            flex: 1;
-            min-width: 0;
-        }
-
-        input[type="password"],
-        input[type="text"],
-        textarea {
-            width: 100%;
-            padding: 12px 14px;
-            border: 1px solid var(--border);
-            border-radius: var(--radius-md);
-            font-size: 15px;
-            font-family: inherit;
-            color: var(--text-main);
-            transition: border-color 0.2s, box-shadow 0.2s;
-        }
-
-        textarea {
-            min-height: 136px;
-            resize: vertical;
-        }
-
-        input[type="password"]:focus,
-        input[type="text"]:focus,
-        textarea:focus,
-        select:focus {
-            outline: none;
-            border-color: var(--primary);
-            box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
-        }
-
-        .controls-grid {
-            display: grid;
-            grid-template-columns: 1.45fr 1fr;
-            gap: 16px;
-            margin-bottom: 20px;
-        }
-
-        .voice-group {
-            display: flex;
-            gap: 8px;
-        }
-
-        select {
-            width: 100%;
-            padding: 10px 12px;
-            border: 1px solid var(--border);
-            border-radius: var(--radius-md);
-            font-size: 14px;
-            background: var(--bg-card);
-            color: var(--text-main);
-            cursor: pointer;
-            transition: border-color 0.2s, box-shadow 0.2s;
-        }
-
-        button {
-            font-family: inherit;
-            cursor: pointer;
-            transition: background-color 0.2s, border-color 0.2s, opacity 0.2s;
-        }
-
-        button:disabled {
-            cursor: not-allowed;
-        }
-
-        .ghost-btn {
-            padding: 0 12px;
-            background: var(--bg-soft);
-            color: var(--text-label);
-            border: 1px solid var(--border);
-            border-radius: var(--radius-md);
-            font-size: 13px;
-            font-weight: 600;
-            white-space: nowrap;
-        }
-
-        .ghost-btn:hover:not(:disabled) {
-            background: var(--border-light);
-        }
-
-        .preview-btn {
-            padding: 0 14px;
-            background: var(--bg-accent-soft);
-            color: var(--primary);
-            border: 1px solid #c7d2fe;
-            border-radius: var(--radius-md);
-            font-size: 13px;
-            font-weight: 600;
-            white-space: nowrap;
-        }
-
-        .preview-btn:hover:not(:disabled) {
-            background: var(--bg-accent-hover);
-        }
-
-        .preview-btn:disabled {
-            background: var(--bg-page);
-            color: #9ca3af;
-            border-color: var(--border-light);
-        }
-
-        .main-btn {
-            width: 100%;
-            padding: 14px 18px;
-            background: var(--primary);
-            color: #ffffff;
-            border: none;
-            border-radius: var(--radius-md);
-            font-size: 16px;
-            font-weight: 600;
-        }
-
-        .main-btn:hover:not(:disabled) {
-            background: var(--primary-hover);
-        }
-
-        .main-btn:disabled {
-            background: var(--primary-disabled);
-        }
-
-        .alert {
-            display: none;
-            margin-top: 14px;
-            padding: 10px 14px;
-            border-radius: var(--radius-sm);
-            background: var(--danger-bg);
-            border: 1px solid var(--danger-border);
-            color: var(--danger-text);
-            font-size: 13px;
-        }
-
-        .alert.show {
-            display: block;
-        }
-
-        .result {
-            display: none;
-            margin-top: 24px;
-            padding-top: 20px;
-            border-top: 1px solid var(--border-light);
-            text-align: center;
-        }
-
-        .result.show {
-            display: block;
-        }
-
-        audio {
-            width: 100%;
-            margin-bottom: 14px;
-        }
-
-        .download-btn {
-            display: inline-block;
-            padding: 10px 20px;
-            background: var(--success);
-            color: #ffffff;
-            text-decoration: none;
-            border-radius: var(--radius-sm);
-            font-size: 14px;
-            font-weight: 600;
-            transition: background-color 0.2s;
-        }
-
-        .download-btn:hover {
-            background: var(--success-hover);
-        }
-
-        .api-box {
-            margin-top: 28px;
-            padding-top: 18px;
-            border-top: 1px solid var(--border-light);
-            font-size: 13px;
-            color: #4b5563;
-        }
-
-        .api-header {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            gap: 8px;
-        }
-
-        .copy-btn {
-            padding: 4px 10px;
-            font-size: 12px;
-            font-weight: 600;
-            color: var(--text-label);
-            background: var(--bg-soft);
-            border: 1px solid var(--border);
-            border-radius: 6px;
-            white-space: nowrap;
-        }
-
-        .copy-btn:hover {
-            background: var(--border-light);
-        }
-
-        code {
-            display: block;
-            margin-top: 8px;
-            padding: 10px 12px;
-            background: var(--bg-soft);
-            border: 1px solid var(--border-light);
-            border-radius: var(--radius-sm);
-            word-break: break-all;
-            color: #1f2937;
-            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-            font-size: 12.5px;
-        }
-
-        @media (max-width: 600px) {
-            .card {
-                padding: 20px;
-            }
-
-            .controls-grid {
-                grid-template-columns: 1fr;
-            }
-
-            .input-group {
-                flex-wrap: wrap;
-            }
-
-            .input-group input {
-                flex: 1 1 100%;
-            }
-
-            .input-group .ghost-btn,
-            .input-group .copy-btn {
-                padding: 8px 12px;
-            }
-        }
-    </style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TTS Studio — Chuyển văn bản thành giọng nói</title>
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon.png">
+  <link rel="apple-touch-icon" href="/favicon.png">
+  <meta name="theme-color" content="#0b1020">
+  <style>
+    :root {
+      --bg: #0b1020;
+      --panel: #121a30;
+      --panel-2: #182340;
+      --text: #e6ecf8;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-2: #6366f1;
+      --border: rgba(148, 163, 184, 0.18);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: radial-gradient(circle at top right, #172554 0%, var(--bg) 52%);
+      color: var(--text);
+      min-height: 100vh;
+    }
+    .topbar {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 14px 24px; border-bottom: 1px solid var(--border);
+      backdrop-filter: blur(10px); position: sticky; top: 0; z-index: 10;
+      background: rgba(11, 16, 32, 0.82);
+    }
+    .brand { display: flex; align-items: center; gap: 12px; font-weight: 700; letter-spacing: 0.2px; }
+    .brand img { width: 32px; height: 32px; border-radius: 8px; }
+    .container {
+      max-width: 1120px; margin: 24px auto; padding: 0 18px 40px;
+      display: grid; grid-template-columns: 1.6fr 1fr; gap: 20px;
+    }
+    @media (max-width: 900px) { .container { grid-template-columns: 1fr; } }
+    .card {
+      background: var(--panel); border: 1px solid var(--border);
+      border-radius: 16px; padding: 20px;
+    }
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    @media (max-width: 600px) { .row { grid-template-columns: 1fr; } }
+    label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 6px; }
+    input, select, textarea {
+      width: 100%; background: var(--panel-2); color: var(--text);
+      border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; font-size: 14px;
+    }
+    textarea { min-height: 220px; resize: vertical; line-height: 1.55; }
+    .meta { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-top: 8px; }
+    .presets { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 16px; }
+    .chip {
+      border: 1px solid var(--border); background: var(--panel-2); color: var(--text);
+      padding: 6px 12px; border-radius: 999px; font-size: 12px; cursor: pointer;
+    }
+    .chip.active { border-color: var(--accent); background: rgba(56, 189, 248, 0.16); }
+    .slider-group { margin-top: 14px; }
+    .slider-head { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 4px; }
+    input[type="range"] { padding: 0; accent-color: var(--accent); }
+    .actions { display: flex; gap: 10px; margin-top: 18px; flex-wrap: wrap; }
+    button.primary {
+      background: linear-gradient(135deg, var(--accent-2), var(--accent));
+      color: #fff; border: 0; border-radius: 10px; padding: 11px 18px; font-weight: 600; cursor: pointer;
+    }
+    button.secondary {
+      background: var(--panel-2); color: var(--text); border: 1px solid var(--border);
+      border-radius: 10px; padding: 11px 14px; cursor: pointer;
+    }
+    audio { width: 100%; margin-top: 16px; }
+    .history-item {
+      padding: 10px 12px; border-radius: 10px; background: var(--panel-2);
+      border: 1px solid var(--border); margin-bottom: 10px; font-size: 13px;
+    }
+    .history-item small { color: var(--muted); display: block; margin-top: 4px; }
+  </style>
 </head>
 <body>
-    <main class="card">
-        <header class="header">
-            <h1>🎙️ Chuyển Văn Bản Thành Giọng Nói AI</h1>
-            <p>Bảo mật API Key · Hỗ trợ văn bản dài &amp; Đa sắc thái giọng đọc</p>
-        </header>
+  <header class="topbar">
+    <div class="brand">
+      <img src="/favicon.png" alt="Logo TTS Studio">
+      <span>TTS Studio</span>
+    </div>
+    <div style="width:260px;max-width:50vw;">
+      <input id="apiKey" type="password" placeholder="Nhập X-API-Key (tự lưu)">
+    </div>
+  </header>
 
-        <form id="tts-form" novalidate>
-            <div class="field">
-                <div class="field-header">
-                    <label for="api-key">🔑 API Key bảo mật (tự lưu trên trình duyệt):</label>
-                </div>
-                <div class="input-group">
-                    <input type="password" id="api-key" placeholder="Nhập mã TTS_API_KEY bạn đã cài trên Render..." autocomplete="off">
-                    <button type="button" id="toggle-key-btn" class="ghost-btn" aria-label="Hiện hoặc ẩn API Key">👁️ Hiện</button>
-                    <button type="button" id="copy-key-btn" class="copy-btn" aria-label="Sao chép API Key">Copy</button>
-                </div>
-            </div>
+  <main class="container">
+    <section class="card">
+      <div class="row">
+        <div>
+          <label for="langFilter">Ngôn ngữ</label>
+          <select id="langFilter">
+            <option value="">Tất cả ngôn ngữ</option>
+            <option value="vi-VN" selected>Tiếng Việt (vi-VN)</option>
+            <option value="en-US">Tiếng Anh Mỹ (en-US)</option>
+            <option value="ja-JP">Tiếng Nhật (ja-JP)</option>
+            <option value="ko-KR">Tiếng Hàn (ko-KR)</option>
+          </select>
+        </div>
+        <div>
+          <label for="voiceSearch">Tìm giọng / Giọng gốc</label>
+          <input id="voiceSearch" list="voiceList" placeholder="VD: HoaiMy, NamMinh, Aria">
+          <datalist id="voiceList">
+            <option value="vi-VN-HoaiMyNeural">
+            <option value="vi-VN-NamMinhNeural">
+            <option value="en-US-AriaNeural">
+            <option value="en-US-AndrewMultilingualNeural">
+            <option value="ja-JP-NanamiNeural">
+            <option value="ko-KR-SunHiNeural">
+          </datalist>
+        </div>
+      </div>
 
-            <div class="field">
-                <div class="field-header">
-                    <label for="text">Nhập nội dung văn bản:</label>
-                    <span id="char-count" class="char-count">0 ký tự</span>
-                </div>
-                <textarea id="text" placeholder="Nhập nội dung bạn muốn AI đọc tại đây...">Xin chào các bạn! Đây là hệ thống chuyển văn bản thành giọng nói miễn phí với nhiều sắc thái giọng khác nhau.</textarea>
-            </div>
+      <div class="presets" id="presetBar"></div>
 
-            <div class="controls-grid">
-                <div>
-                    <label for="preset">Chọn giọng đọc:</label>
-                    <div class="voice-group">
-                        <select id="preset">
-                            <optgroup label="🇻🇳 Tiếng Việt (Nữ)">
-                                <option value="vi-VN-HoaiMyNeural|+0Hz" selected>Hoài My (Nữ chuẩn)</option>
-                                <option value="vi-VN-HoaiMyNeural|-8Hz">Nữ trầm ấm (Đọc truyện / Tâm sự)</option>
-                                <option value="vi-VN-HoaiMyNeural|+10Hz">Nữ trẻ trung (Review / Quảng cáo)</option>
-                                <option value="vi-VN-HoaiMyNeural|+22Hz">Giọng cao / Hoạt hình</option>
-                            </optgroup>
-                            <optgroup label="🇻🇳 Tiếng Việt (Nam)">
-                                <option value="vi-VN-NamMinhNeural|+0Hz">Nam Minh (Nam chuẩn)</option>
-                                <option value="vi-VN-NamMinhNeural|-12Hz">Nam trầm khàn (Kể chuyện ma / Phim)</option>
-                                <option value="vi-VN-NamMinhNeural|-5Hz">Nam trung niên (Tin tức / Thuyết minh)</option>
-                                <option value="vi-VN-NamMinhNeural|+12Hz">Nam thanh niên (Năng động)</option>
-                            </optgroup>
-                            <optgroup label="🇺🇸 Tiếng Anh (Mỹ)">
-                                <option value="en-US-AriaNeural|+0Hz">Aria (Nữ - Tự nhiên)</option>
-                                <option value="en-US-GuyNeural|+0Hz">Guy (Nam - Trầm ấm)</option>
-                                <option value="en-US-JennyNeural|+0Hz">Jenny (Nữ - Thân thiện)</option>
-                            </optgroup>
-                        </select>
-                        <button type="button" id="preview-btn" class="preview-btn">🔊 Nghe thử</button>
-                    </div>
-                </div>
+      <label for="text">Nội dung cần đọc</label>
+      <textarea id="text" maxlength="15000" placeholder="Nhập kịch bản, bản tin hoặc đoạn văn cần chuyển thành giọng nói..."></textarea>
+      <div class="meta">
+        <span id="charCount">0 / 15000 ký tự</span>
+        <span id="estDuration">~0 giây</span>
+      </div>
 
-                <div>
-                    <label for="rate">Tốc độ đọc:</label>
-                    <select id="rate">
-                        <option value="-20%">Chậm (-20%)</option>
-                        <option value="-10%">Hơi chậm (-10%)</option>
-                        <option value="+0%" selected>Bình thường (0%)</option>
-                        <option value="+10%">Hơi nhanh (+10%)</option>
-                        <option value="+20%">Nhanh (+20%)</option>
-                    </select>
-                </div>
-            </div>
+      <div class="row">
+        <div class="slider-group">
+          <div class="slider-head"><span>Tốc độ (rate)</span><strong id="rateVal">0%</strong></div>
+          <input id="rate" type="range" min="-50" max="100" value="0">
+        </div>
+        <div class="slider-group">
+          <div class="slider-head"><span>Cao độ (pitch)</span><strong id="pitchVal">0 Hz</strong></div>
+          <input id="pitch" type="range" min="-50" max="50" value="0">
+        </div>
+      </div>
 
-            <button type="submit" id="generate-btn" class="main-btn">▶ Tạo Giọng Nói Ngay</button>
-            <div id="alert-box" class="alert" role="alert"></div>
-        </form>
+      <div class="slider-group">
+        <div class="slider-head"><span>Âm lượng (volume)</span><strong id="volumeVal">0%</strong></div>
+        <input id="volume" type="range" min="-50" max="50" value="0">
+      </div>
 
-        <section id="result" class="result" aria-live="polite">
-            <audio id="player" controls></audio>
-            <a id="download" class="download-btn" download="giong-noi-ai.mp3">⬇️ Tải file MP3 về máy</a>
-        </section>
+      <div class="actions">
+        <button class="primary" id="generateBtn">Tạo giọng nói</button>
+        <button class="secondary" id="downloadBtn" disabled>Tải MP3</button>
+        <button class="secondary" id="resetBtn">Đặt lại thông số</button>
+      </div>
 
-        <section class="api-box">
-            <div class="api-header">
-                <strong>🔗 Endpoint POST JSON (Gửi kèm header X-API-Key):</strong>
-                <button type="button" id="copy-btn" class="copy-btn">Copy</button>
-            </div>
-            <code id="api-snippet"></code>
-        </section>
-    </main>
+      <audio id="player" controls></audio>
+      <div class="meta"><span id="statusText">Sẵn sàng</span></div>
+    </section>
 
-    <script>
-        (() => {
-            const STORAGE_KEY = "tts_api_key";
+    <aside class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+        <strong>Lịch sử gần đây</strong>
+        <button class="secondary" id="clearHistoryBtn" style="padding:6px 10px;font-size:12px;">Xóa</button>
+      </div>
+      <div id="historyList"></div>
+    </aside>
+  </main>
 
-            const elements = {
-                form: document.getElementById("tts-form"),
-                apiKey: document.getElementById("api-key"),
-                toggleKeyBtn: document.getElementById("toggle-key-btn"),
-                copyKeyBtn: document.getElementById("copy-key-btn"),
-                text: document.getElementById("text"),
-                charCount: document.getElementById("char-count"),
-                preset: document.getElementById("preset"),
-                rate: document.getElementById("rate"),
-                previewBtn: document.getElementById("preview-btn"),
-                generateBtn: document.getElementById("generate-btn"),
-                alertBox: document.getElementById("alert-box"),
-                result: document.getElementById("result"),
-                player: document.getElementById("player"),
-                download: document.getElementById("download"),
-                copyBtn: document.getElementById("copy-btn"),
-                apiSnippet: document.getElementById("api-snippet")
-            };
+  <script>
+    const PRESETS = [
+      { id: "vi_hoaimy_chuan", label: "Hoài My Chuẩn", voice: "vi-VN-HoaiMyNeural", rate: 0, pitch: 0, volume: 0 },
+      { id: "vi_hoaimy_ke_chuyen", label: "Kể chuyện", voice: "vi-VN-HoaiMyNeural", rate: -6, pitch: 3, volume: 0 },
+      { id: "vi_namminh_ban_tin", label: "Bản tin", voice: "vi-VN-NamMinhNeural", rate: 8, pitch: -3, volume: 0 },
+      { id: "vi_namminh_tram_am", label: "Trầm ấm", voice: "vi-VN-NamMinhNeural", rate: -4, pitch: -10, volume: 0 },
+      { id: "en_aria_tu_nhien", label: "EN Aria", voice: "en-US-AriaNeural", rate: 0, pitch: 0, volume: 0 },
+      { id: "en_andrew_podcast", label: "EN Podcast", voice: "en-US-AndrewMultilingualNeural", rate: 0, pitch: -2, volume: 0 },
+    ];
 
-            const previewCache = new Map();
-            let currentPreviewAudio = null;
-            let activeResultObjectUrl = null;
+    const $ = (id) => document.getElementById(id);
+    let activePreset = null;
+    let lastBlobUrl = null;
 
-            function getVoiceConfig() {
-                const [voice, pitch] = elements.preset.value.split("|");
-                const rate = elements.rate.value;
-                return { voice, pitch, rate };
-            }
+    const apiKeyInput = $("apiKey");
+    apiKeyInput.value = localStorage.getItem("tts_api_key") || "";
+    apiKeyInput.addEventListener("input", () => localStorage.setItem("tts_api_key", apiKeyInput.value.trim()));
 
-            function showError(message) {
-                elements.alertBox.textContent = message;
-                elements.alertBox.classList.add("show");
-            }
+    const syncSliders = () => {
+      $("rateVal").textContent = `${$("rate").value}%`;
+      $("pitchVal").textContent = `${$("pitch").value} Hz`;
+      $("volumeVal").textContent = `${$("volume").value}%`;
+      const len = $("text").value.length;
+      const rateFactor = 1 + Number($("rate").value) / 100;
+      const sec = Math.round((len / 14) / Math.max(0.4, rateFactor));
+      $("charCount").textContent = `${len} / 15000 ký tự`;
+      $("estDuration").textContent = `~${sec} giây`;
+    };
+    ["rate", "pitch", "volume", "text"].forEach((id) => $(id).addEventListener("input", syncSliders));
 
-            function clearError() {
-                elements.alertBox.textContent = "";
-                elements.alertBox.classList.remove("show");
-            }
+    const renderPresets = () => {
+      const bar = $("presetBar");
+      bar.innerHTML = "";
+      PRESETS.forEach((p) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "chip" + (activePreset === p.id ? " active" : "");
+        btn.textContent = p.label;
+        btn.onclick = () => {
+          activePreset = p.id;
+          $("voiceSearch").value = p.voice;
+          $("rate").value = p.rate;
+          $("pitch").value = p.pitch;
+          $("volume").value = p.volume;
+          syncSliders();
+          renderPresets();
+        };
+        bar.appendChild(btn);
+      });
+    };
 
-            function updateCharCount() {
-                const len = elements.text.value.length;
-                elements.charCount.textContent = `${len.toLocaleString("vi-VN")} ký tự`;
-            }
+    const renderHistory = () => {
+      const items = JSON.parse(localStorage.getItem("tts_history") || "[]");
+      $("historyList").innerHTML = items.length ? items.map((it) => `
+        <div class="history-item">
+          <div>${it.text.replace(/</g, "&lt;").slice(0, 120)}</div>
+          <small>${it.voice} · rate ${it.rate} · pitch ${it.pitch}</small>
+        </div>
+      `).join("") : '<small style="color:var(--muted)">Chưa có bản ghi nào.</small>';
+    };
 
-            function updateApiSnippet() {
-                const { voice, pitch, rate } = getVoiceConfig();
-                const endpoint = `${window.location.origin}/tts`;
-                const samplePayload = JSON.stringify({
-                    text: "Xin chào",
-                    voice,
-                    rate,
-                    pitch
-                });
-                elements.apiSnippet.textContent = `POST ${endpoint} | Header: X-API-Key: <KEY> | Body: ${samplePayload}`;
-            }
+    $("resetBtn").onclick = () => {
+      activePreset = null;
+      $("rate").value = 0; $("pitch").value = 0; $("volume").value = 0;
+      syncSliders(); renderPresets();
+    };
 
-            function stopPreviewAudio() {
-                if (currentPreviewAudio) {
-                    currentPreviewAudio.pause();
-                    currentPreviewAudio.currentTime = 0;
-                }
-            }
+    $("clearHistoryBtn").onclick = () => {
+      localStorage.removeItem("tts_history");
+      renderHistory();
+    };
 
-            async function requestAudioBlob(text, config) {
-                const apiKey = elements.apiKey.value.trim();
-                if (!apiKey) {
-                    throw new Error("Vui lòng nhập API Key trước khi thực hiện.");
-                }
+    $("generateBtn").onclick = async () => {
+      const text = $("text").value.trim();
+      if (!text) return ($("statusText").textContent = "Vui lòng nhập nội dung.");
+      const payload = {
+        text,
+        preset: activePreset,
+        voice: $("voiceSearch").value.trim() || "vi-VN-HoaiMyNeural",
+        rate: Number($("rate").value),
+        pitch: Number($("pitch").value),
+        volume: Number($("volume").value),
+      };
+      $("generateBtn").disabled = true;
+      $("statusText").textContent = "Đang tổng hợp âm thanh...";
+      try {
+        const res = await fetch("/tts", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "X-API-Key": apiKeyInput.value.trim(),
+          },
+          body: JSON.stringify(payload),
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const blob = await res.blob();
+        if (lastBlobUrl) URL.revokeObjectURL(lastBlobUrl);
+        lastBlobUrl = URL.createObjectURL(blob);
+        $("player").src = lastBlobUrl;
+        $("player").play().catch(() => {});
+        $("downloadBtn").disabled = false;
+        $("downloadBtn").onclick = () => {
+          const a = document.createElement("a");
+          a.href = lastBlobUrl;
+          a.download = "tts_output.mp3";
+          a.click();
+        };
+        const items = JSON.parse(localStorage.getItem("tts_history") || "[]");
+        items.unshift({ text, voice: payload.voice, rate: payload.rate, pitch: payload.pitch });
+        localStorage.setItem("tts_history", JSON.stringify(items.slice(0, 15)));
+        renderHistory();
+        $("statusText").textContent = "Hoàn tất.";
+      } catch (err) {
+        $("statusText").textContent = `Lỗi: ${err.message}`;
+      } finally {
+        $("generateBtn").disabled = false;
+      }
+    };
 
-                const response = await fetch("/tts", {
-                    method: "POST",
-                    headers: {
-                        "Content-Type": "application/json",
-                        "X-API-Key": apiKey
-                    },
-                    body: JSON.stringify({
-                        text,
-                        voice: config.voice,
-                        rate: config.rate,
-                        pitch: config.pitch
-                    })
-                });
-
-                if (response.status === 401 || response.status === 403) {
-                    throw new Error("API Key không hợp lệ hoặc bị từ chối.");
-                }
-                if (!response.ok) {
-                    throw new Error(`Lỗi máy chủ (${response.status}).`);
-                }
-
-                return response.blob();
-            }
-
-            async function handlePreviewVoice() {
-                clearError();
-                stopPreviewAudio();
-
-                const config = getVoiceConfig();
-                const cacheKey = `${elements.preset.value}|${config.rate}`;
-
-                if (previewCache.has(cacheKey)) {
-                    currentPreviewAudio = new Audio(previewCache.get(cacheKey));
-                    await currentPreviewAudio.play().catch(() => {});
-                    return;
-                }
-
-                const sampleText = config.voice.startsWith("en-")
-                    ? "Hello! This is a sample preview of my voice."
-                    : "Xin chào! Đây là giọng đọc mẫu để bạn nghe thử.";
-
-                const originalLabel = elements.previewBtn.textContent;
-                elements.previewBtn.disabled = true;
-                elements.previewBtn.textContent = "⏳ Đang tải...";
-
-                try {
-                    const blob = await requestAudioBlob(sampleText, config);
-                    const audioUrl = URL.createObjectURL(blob);
-                    previewCache.set(cacheKey, audioUrl);
-
-                    currentPreviewAudio = new Audio(audioUrl);
-                    await currentPreviewAudio.play().catch(() => {});
-                } catch (err) {
-                    showError(`Không thể nghe thử: ${err.message}`);
-                } finally {
-                    elements.previewBtn.disabled = false;
-                    elements.previewBtn.textContent = originalLabel;
-                }
-            }
-
-            async function handleGenerateTts(event) {
-                event.preventDefault();
-                clearError();
-                stopPreviewAudio();
-
-                const text = elements.text.value.trim();
-                if (!text) {
-                    showError("Vui lòng nhập nội dung văn bản trước khi tạo giọng nói.");
-                    elements.text.focus();
-                    return;
-                }
-
-                const config = getVoiceConfig();
-                const originalLabel = elements.generateBtn.textContent;
-                elements.generateBtn.disabled = true;
-                elements.generateBtn.textContent = "⏳ Đang tạo âm thanh...";
-
-                try {
-                    const blob = await requestAudioBlob(text, config);
-
-                    if (activeResultObjectUrl) {
-                        URL.revokeObjectURL(activeResultObjectUrl);
-                    }
-
-                    const audioUrl = URL.createObjectURL(blob);
-                    activeResultObjectUrl = audioUrl;
-
-                    elements.player.src = audioUrl;
-                    elements.download.href = audioUrl;
-                    elements.result.classList.add("show");
-                    await elements.player.play().catch(() => {});
-                } catch (err) {
-                    showError(`Có lỗi xảy ra: ${err.message}`);
-                } finally {
-                    elements.generateBtn.disabled = false;
-                    elements.generateBtn.textContent = originalLabel;
-                }
-            }
-
-            function handleToggleKeyVisibility() {
-                const isHidden = elements.apiKey.type === "password";
-                elements.apiKey.type = isHidden ? "text" : "password";
-                elements.toggleKeyBtn.textContent = isHidden ? "🙈 Ẩn" : "👁️ Hiện";
-            }
-
-            async function copyTextWithFeedback(textToCopy, buttonEl, emptyMessage) {
-                clearError();
-                if (!textToCopy) {
-                    if (emptyMessage) showError(emptyMessage);
-                    return;
-                }
-
-                try {
-                    await navigator.clipboard.writeText(textToCopy);
-                    const originalLabel = buttonEl.textContent;
-                    buttonEl.textContent = "Đã copy";
-                    setTimeout(() => {
-                        buttonEl.textContent = originalLabel;
-                    }, 1500);
-                } catch {
-                    showError("Không thể sao chép tự động, vui lòng bôi đen thủ công.");
-                }
-            }
-
-            elements.apiKey.value = localStorage.getItem(STORAGE_KEY) || "";
-            elements.apiKey.addEventListener("input", () => {
-                localStorage.setItem(STORAGE_KEY, elements.apiKey.value.trim());
-            });
-
-            elements.toggleKeyBtn.addEventListener("click", handleToggleKeyVisibility);
-            elements.copyKeyBtn.addEventListener("click", () => {
-                copyTextWithFeedback(
-                    elements.apiKey.value.trim(),
-                    elements.copyKeyBtn,
-                    "Chưa có API Key để sao chép."
-                );
-            });
-
-            elements.text.addEventListener("input", updateCharCount);
-            elements.preset.addEventListener("change", updateApiSnippet);
-            elements.rate.addEventListener("change", updateApiSnippet);
-            elements.previewBtn.addEventListener("click", handlePreviewVoice);
-            elements.form.addEventListener("submit", handleGenerateTts);
-            elements.copyBtn.addEventListener("click", () => {
-                copyTextWithFeedback(elements.apiSnippet.textContent, elements.copyBtn);
-            });
-
-            window.addEventListener("beforeunload", () => {
-                if (activeResultObjectUrl) {
-                    URL.revokeObjectURL(activeResultObjectUrl);
-                }
-                for (const url of previewCache.values()) {
-                    URL.revokeObjectURL(url);
-                }
-            });
-
-            updateCharCount();
-            updateApiSnippet();
-        })();
-    </script>
+    renderPresets();
+    renderHistory();
+    syncSliders();
+  </script>
 </body>
 </html>
