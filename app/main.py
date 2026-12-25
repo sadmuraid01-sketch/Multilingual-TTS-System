@@ -1,216 +1,70 @@
-"""
-Banking & Vietnamese TTS System — FastAPI application entry point.
-"""
-
-from contextlib import asynccontextmanager
-from pathlib import Path
-from typing import AsyncIterator, Optional
+import hashlib
+import hmac
 import os
-import uuid
+import tempfile
+from pathlib import Path
+from typing import Literal, Optional
 
 import edge_tts
-import uvicorn
-from fastapi import BackgroundTasks, FastAPI, Header, HTTPException, Query, Request
-from fastapi.exceptions import RequestValidationError
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
+from fastapi import BackgroundTasks, FastAPI, Header, HTTPException, Query
+from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
-from app.core.config import get_settings
-from app.core.exceptions import BankingTTSException
-from app.core.logger import get_logger, setup_logging
-from app.modules.announcement.router import router as announcement_router
-from app.modules.announcement.service import AnnouncementService
-from app.modules.health.router import router as health_router
-from app.modules.voice.router import router as voice_router
-from app.shared.middleware.cors import add_cors_middleware
-from app.shared.middleware.logging_middleware import RequestLoggingMiddleware
-from app.shared.middleware.security_headers import SecurityHeadersMiddleware
-from app.shared.responses.base import error_response
+app = FastAPI(title="Multilingual TTS API")
+API_KEY = os.getenv("TTS_API_KEY", "")
 
-settings = get_settings()
-setup_logging(debug=settings.DEBUG, log_level=settings.LOG_LEVEL)
-logger = get_logger(__name__)
-
-# Đọc mật khẩu API Key từ biến môi trường Render
-API_SECRET_KEY = os.getenv("TTS_API_KEY", "sk-tts-default-123456")
-
+VOICE_PRESETS = {
+    "vi_hoaimy_chuan": {"voice": "vi-VN-HoaiMyNeural", "rate": "+0%", "pitch": "+0Hz", "volume": "+0%"},
+    "vi_hoaimy_ke_chuyen": {"voice": "vi-VN-HoaiMyNeural", "rate": "-6%", "pitch": "+3Hz", "volume": "+0%"},
+    "vi_namminh_ban_tin": {"voice": "vi-VN-NamMinhNeural", "rate": "+8%", "pitch": "-3Hz", "volume": "+0%"},
+    "vi_namminh_tram_am": {"voice": "vi-VN-NamMinhNeural", "rate": "-4%", "pitch": "-10Hz", "volume": "+0%"},
+    "en_aria_tu_nhien": {"voice": "en-US-AriaNeural", "rate": "+0%", "pitch": "+0Hz", "volume": "+0%"},
+    "en_andrew_podcast": {"voice": "en-US-AndrewMultilingualNeural", "rate": "+0%", "pitch": "-2Hz", "volume": "+0%"},
+}
 
 class TTSRequest(BaseModel):
-    text: str
+    text: str = Field(..., min_length=1, max_length=15000)
+    preset: Optional[str] = None
     voice: str = "vi-VN-HoaiMyNeural"
     rate: str = "+0%"
     pitch: str = "+0Hz"
-    api_key: Optional[str] = None
+    volume: str = "+0%"
 
+def verify_key(header_key: Optional[str], query_key: Optional[str]) -> None:
+    provided = header_key or query_key or ""
+    if not API_KEY or not hmac.compare_digest(provided, API_KEY):
+        raise HTTPException(status_code=401, detail="Invalid API Key")
 
-def verify_api_key(header_key: Optional[str], param_key: Optional[str]) -> None:
-    """Kiểm tra API Key từ Header (X-API-Key) hoặc tham số truyền vào."""
-    provided_key = header_key or param_key
-    if not provided_key or provided_key != API_SECRET_KEY:
-        raise HTTPException(
-            status_code=401,
-            detail="Sai hoặc thiếu API Key! Vui lòng cung cấp api_key hợp lệ.",
-        )
+@app.get("/voices")
+async def list_voices(locale: Optional[str] = None):
+    voices = await edge_tts.list_voices()
+    if locale:
+        voices = [v for v in voices if v.get("Locale", "").lower().startswith(locale.lower())]
+    return {"presets": VOICE_PRESETS, "voices": voices}
 
-
-def cleanup_file(file_path: str) -> None:
-    """Xóa file âm thanh tạm sau khi đã gửi xong cho người dùng."""
-    try:
-        if os.path.exists(file_path):
-            os.remove(file_path)
-    except Exception as e:
-        logger.warning("Không thể xóa file tạm %s: %s", file_path, e)
-
-
-async def synthesize_audio(
-    text: str,
-    voice: str,
-    rate: str,
-    pitch: str,
-    output_dir: Path,
+@app.post("/tts")
+async def synthesize(
+    req: TTSRequest,
     background_tasks: BackgroundTasks,
-) -> FileResponse:
-    if not text or not text.strip():
-        raise HTTPException(status_code=400, detail="Vui lòng nhập nội dung văn bản (text)")
+    x_api_key: Optional[str] = Header(default=None),
+    api_key: Optional[str] = Query(default=None),
+):
+    verify_key(x_api_key, api_key)
+    cfg = VOICE_PRESETS.get(req.preset or "", {})
+    voice = cfg.get("voice", req.voice)
+    rate = req.rate if req.rate != "+0%" else cfg.get("rate", "+0%")
+    pitch = req.pitch if req.pitch != "+0Hz" else cfg.get("pitch", "+0Hz")
+    volume = req.volume if req.volume != "+0%" else cfg.get("volume", "+0%")
 
-    out_file = output_dir / f"{uuid.uuid4().hex}.mp3"
-    try:
-        communicate = edge_tts.Communicate(text=text, voice=voice, rate=rate, pitch=pitch)
-        await communicate.save(str(out_file))
-    except Exception as e:
-        logger.error("Lỗi tạo giọng nói: %s", e)
-        raise HTTPException(status_code=500, detail=f"Lỗi tạo âm thanh: {str(e)}")
+    digest = hashlib.sha256(f"{voice}|{rate}|{pitch}|{volume}|{req.text}".encode()).hexdigest()[:16]
+    tmp_path = Path(tempfile.gettempdir()) / f"tts_{digest}.mp3"
 
-    background_tasks.add_task(cleanup_file, str(out_file))
-    return FileResponse(path=str(out_file), media_type="audio/mpeg", filename="voice.mp3")
+    communicate = edge_tts.Communicate(req.text, voice=voice, rate=rate, pitch=pitch, volume=volume)
+    await communicate.save(str(tmp_path))
+    background_tasks.add_task(lambda p: p.unlink(missing_ok=True), tmp_path)
+    return FileResponse(tmp_path, media_type="audio/mpeg", filename=f"{digest}.mp3")
 
-
-@asynccontextmanager
-async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-    audio_dir = Path(settings.AUDIO_OUTPUT_DIR)
-    audio_dir.mkdir(parents=True, exist_ok=True)
-    logger.info("Audio output directory ready: %s", audio_dir.resolve())
-
-    app.state.announcement_service = AnnouncementService(
-        audio_dir=audio_dir,
-        ttl_seconds=settings.AUDIO_TTL_SECONDS,
-    )
-
-    logger.info(
-        "🚀 %s v%s started on http://%s:%d",
-        settings.APP_NAME,
-        settings.APP_VERSION,
-        settings.HOST,
-        settings.PORT,
-    )
-    yield
-    logger.info("🛑 %s shutting down.", settings.APP_NAME)
-
-
-def create_app() -> FastAPI:
-    app = FastAPI(
-        title="Vietnamese & Multilingual TTS API",
-        version=settings.APP_VERSION,
-        description="Secured Text-to-Speech API powered by Microsoft Edge-TTS",
-        docs_url="/docs",
-        redoc_url="/redoc",
-        lifespan=lifespan,
-    )
-
-    add_cors_middleware(app, settings)
-    app.add_middleware(RequestLoggingMiddleware)
-    app.add_middleware(SecurityHeadersMiddleware)
-
-    _static_dir = Path(__file__).resolve().parent / "static"
-    _generated_dir = _static_dir / "generated_audio"
-    _generated_dir.mkdir(parents=True, exist_ok=True)
-    app.mount("/static", StaticFiles(directory=str(_static_dir)), name="static")
-
-    @app.get("/", response_class=HTMLResponse, include_in_schema=False)
-    async def index() -> HTMLResponse:
-        html_path = _static_dir / "index.html"
-        return HTMLResponse(content=html_path.read_text(encoding="utf-8"))
-
-    # ── 1. API GET /tts (Dùng test nhanh hoặc câu ngắn) ──────────────────────
-    @app.get("/tts")
-    async def text_to_speech_get(
-        background_tasks: BackgroundTasks,
-        text: str,
-        voice: str = "vi-VN-HoaiMyNeural",
-        rate: str = "+0%",
-        pitch: str = "+0Hz",
-        api_key: Optional[str] = Query(None),
-        x_api_key: Optional[str] = Header(None, alias="X-API-Key"),
-    ):
-        verify_api_key(x_api_key, api_key)
-        return await synthesize_audio(text, voice, rate, pitch, _generated_dir, background_tasks)
-
-    # ── 2. API POST /tts (Gửi JSON cho văn bản dài hàng nghìn chữ) ───────────
-    @app.post("/tts")
-    async def text_to_speech_post(
-        payload: TTSRequest,
-        background_tasks: BackgroundTasks,
-        x_api_key: Optional[str] = Header(None, alias="X-API-Key"),
-    ):
-        verify_api_key(x_api_key, payload.api_key)
-        return await synthesize_audio(
-            payload.text, payload.voice, payload.rate, payload.pitch, _generated_dir, background_tasks
-        )
-
-    # ── Routers cũ (giữ nguyên để Cron-job ping trang chủ / health) ──────────
-    app.include_router(health_router)
-    app.include_router(voice_router)
-    app.include_router(announcement_router)
-
-    @app.exception_handler(BankingTTSException)
-    async def banking_tts_exception_handler(
-        request: Request, exc: BankingTTSException
-    ) -> JSONResponse:
-        logger.error("BankingTTSException [%s]: %s", exc.error_code, exc.message)
-        return JSONResponse(
-            status_code=exc.status_code,
-            content=error_response(code=exc.error_code, message=exc.message),
-        )
-
-    @app.exception_handler(RequestValidationError)
-    async def validation_exception_handler(
-        request: Request, exc: RequestValidationError
-    ) -> JSONResponse:
-        errors = exc.errors()
-        message = "; ".join(
-            f"{' → '.join(str(loc) for loc in e['loc'])}: {e['msg']}"
-            for e in errors
-        )
-        logger.warning("Request validation failed: %s", message)
-        return JSONResponse(
-            status_code=422,
-            content=error_response(code="VALIDATION_ERROR", message=message),
-        )
-
-    @app.exception_handler(Exception)
-    async def generic_exception_handler(
-        request: Request, exc: Exception
-    ) -> JSONResponse:
-        logger.error("Unhandled exception: %s", exc, exc_info=True)
-        return JSONResponse(
-            status_code=500,
-            content=error_response(
-                code="INTERNAL_ERROR",
-                message="An unexpected error occurred. Please try again.",
-            ),
-        )
-
-    return app
-
-
-app = create_app()
-
-if __name__ == "__main__":
-    uvicorn.run(
-        "app.main:app",
-        host=settings.HOST,
-        port=settings.PORT,
-        reload=settings.DEBUG,
-        log_level=settings.LOG_LEVEL.lower(),
-    )
+static_dir = Path(__file__).parent / "static"
+if static_dir.exists():
+    app.mount("/", StaticFiles(directory=static_dir, html=True), name="static")
