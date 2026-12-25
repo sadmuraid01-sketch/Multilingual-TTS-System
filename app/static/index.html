@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>TTS Studio — Chuyển văn bản thành giọng nói</title>
-  <link rel="icon" type="image/png" sizes="32x32" href="/favicon.png">
-  <link rel="apple-touch-icon" href="/favicon.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="/static/favicon.png">
+  <link rel="apple-touch-icon" href="/static/favicon.png">
   <meta name="theme-color" content="#0b1020">
   <style>
     :root {
@@ -27,13 +27,32 @@
       min-height: 100vh;
     }
     .topbar {
-      display: flex; align-items: center; justify-content: space-between;
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
       padding: 14px 24px; border-bottom: 1px solid var(--border);
       backdrop-filter: blur(10px); position: sticky; top: 0; z-index: 10;
-      background: rgba(11, 16, 32, 0.82);
+      background: rgba(11, 16, 32, 0.82); flex-wrap: wrap;
     }
     .brand { display: flex; align-items: center; gap: 12px; font-weight: 700; letter-spacing: 0.2px; }
     .brand img { width: 32px; height: 32px; border-radius: 8px; }
+    .api-box { display: flex; align-items: center; gap: 8px; }
+    .api-label {
+      font-size: 12px; font-weight: 600; color: var(--muted);
+      letter-spacing: 0.4px; white-space: nowrap; margin: 0;
+    }
+    .api-group {
+      display: flex; align-items: center; background: var(--panel-2);
+      border: 1px solid var(--border); border-radius: 10px; padding: 2px 4px; gap: 2px;
+    }
+    .api-group input {
+      width: 190px; max-width: 34vw; border: 0; background: transparent;
+      padding: 7px 8px; font-size: 13px; outline: none; color: var(--text);
+    }
+    .icon-btn {
+      border: 0; background: transparent; color: var(--muted);
+      padding: 6px 8px; border-radius: 7px; font-size: 12px; cursor: pointer; white-space: nowrap;
+    }
+    .icon-btn:hover { background: rgba(148, 163, 184, 0.14); color: var(--text); }
+    .icon-btn.copied { color: var(--accent); }
     .container {
       max-width: 1120px; margin: 24px auto; padding: 0 18px 40px;
       display: grid; grid-template-columns: 1.6fr 1fr; gap: 20px;
@@ -81,11 +100,17 @@
 <body>
   <header class="topbar">
     <div class="brand">
-      <img src="/favicon.png" alt="Logo TTS Studio">
+      <img src="/static/favicon.png" alt="Logo TTS Studio">
       <span>TTS Studio</span>
     </div>
-    <div style="width:260px;max-width:50vw;">
-      <input id="apiKey" type="password" placeholder="Nhập X-API-Key (tự lưu)">
+    <div class="api-box">
+      <label class="api-label" for="apiKey">API</label>
+      <div class="api-group">
+        <input id="apiKey" type="password" placeholder="Nhập X-API-Key" autocomplete="off">
+        <button type="button" class="icon-btn" id="toggleKeyBtn" title="Ẩn / Hiện API Key">Hiện</button>
+        <button type="button" class="icon-btn" id="copyKeyBtn" title="Copy API Key">Copy</button>
+        <button type="button" class="icon-btn" id="clearKeyBtn" title="Xóa API Key">Xóa</button>
+      </div>
     </div>
   </header>
 
@@ -173,10 +198,54 @@
     const $ = (id) => document.getElementById(id);
     let activePreset = null;
     let lastBlobUrl = null;
+    let allVoices = [];
 
     const apiKeyInput = $("apiKey");
+    const toggleKeyBtn = $("toggleKeyBtn");
+    const copyKeyBtn = $("copyKeyBtn");
+    const clearKeyBtn = $("clearKeyBtn");
+
     apiKeyInput.value = localStorage.getItem("tts_api_key") || "";
-    apiKeyInput.addEventListener("input", () => localStorage.setItem("tts_api_key", apiKeyInput.value.trim()));
+    apiKeyInput.addEventListener("input", () => {
+      localStorage.setItem("tts_api_key", apiKeyInput.value.trim());
+    });
+
+    toggleKeyBtn.addEventListener("click", () => {
+      const isHidden = apiKeyInput.type === "password";
+      apiKeyInput.type = isHidden ? "text" : "password";
+      toggleKeyBtn.textContent = isHidden ? "Ẩn" : "Hiện";
+    });
+
+    copyKeyBtn.addEventListener("click", async () => {
+      const val = apiKeyInput.value.trim();
+      if (!val) {
+        $("statusText").textContent = "Chưa có API Key để copy.";
+        return;
+      }
+      try {
+        await navigator.clipboard.writeText(val);
+      } catch {
+        const prevType = apiKeyInput.type;
+        apiKeyInput.type = "text";
+        apiKeyInput.select();
+        document.execCommand("copy");
+        apiKeyInput.type = prevType;
+      }
+      copyKeyBtn.textContent = "Đã copy";
+      copyKeyBtn.classList.add("copied");
+      setTimeout(() => {
+        copyKeyBtn.textContent = "Copy";
+        copyKeyBtn.classList.remove("copied");
+      }, 1500);
+    });
+
+    clearKeyBtn.addEventListener("click", () => {
+      apiKeyInput.value = "";
+      localStorage.removeItem("tts_api_key");
+      apiKeyInput.type = "password";
+      toggleKeyBtn.textContent = "Hiện";
+      $("statusText").textContent = "Đã xóa API Key khỏi trình duyệt.";
+    });
 
     const syncSliders = () => {
       $("rateVal").textContent = `${$("rate").value}%`;
@@ -189,6 +258,29 @@
       $("estDuration").textContent = `~${sec} giây`;
     };
     ["rate", "pitch", "volume", "text"].forEach((id) => $(id).addEventListener("input", syncSliders));
+
+    const renderDatalist = () => {
+      const locale = $("langFilter").value.toLowerCase();
+      const filtered = locale
+        ? allVoices.filter((v) => String(v.Locale || "").toLowerCase().startsWith(locale))
+        : allVoices;
+      const list = $("voiceList");
+      if (!filtered.length) return;
+      list.innerHTML = filtered.slice(0, 120).map((v) => `<option value="${v.ShortName}">`).join("");
+    };
+
+    const loadVoices = async () => {
+      try {
+        const res = await fetch("/voices");
+        if (!res.ok) return;
+        const data = await res.json();
+        allVoices = Array.isArray(data.voices) ? data.voices : [];
+        renderDatalist();
+      } catch {
+        // Giữ nguyên datalist mặc định nếu chưa tải được /voices
+      }
+    };
+    $("langFilter").addEventListener("change", renderDatalist);
 
     const renderPresets = () => {
       const bar = $("presetBar");
@@ -211,12 +303,15 @@
       });
     };
 
+    const escapeHtml = (s) =>
+      String(s).replace(/[&<>"']/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
+
     const renderHistory = () => {
       const items = JSON.parse(localStorage.getItem("tts_history") || "[]");
       $("historyList").innerHTML = items.length ? items.map((it) => `
         <div class="history-item">
-          <div>${it.text.replace(/</g, "&lt;").slice(0, 120)}</div>
-          <small>${it.voice} · rate ${it.rate} · pitch ${it.pitch}</small>
+          <div>${escapeHtml(it.text.slice(0, 120))}</div>
+          <small>${escapeHtml(it.voice)} · rate ${it.rate} · pitch ${it.pitch}</small>
         </div>
       `).join("") : '<small style="color:var(--muted)">Chưa có bản ghi nào.</small>';
     };
@@ -282,6 +377,7 @@
     renderPresets();
     renderHistory();
     syncSliders();
+    loadVoices();
   </script>
 </body>
 </html>
