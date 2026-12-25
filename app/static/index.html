@@ -100,7 +100,19 @@
             color: var(--text-muted);
         }
 
+        .input-group {
+            display: flex;
+            gap: 8px;
+            align-items: stretch;
+        }
+
+        .input-group input {
+            flex: 1;
+            min-width: 0;
+        }
+
         input[type="password"],
+        input[type="text"],
         textarea {
             width: 100%;
             padding: 12px 14px;
@@ -118,6 +130,7 @@
         }
 
         input[type="password"]:focus,
+        input[type="text"]:focus,
         textarea:focus,
         select:focus {
             outline: none;
@@ -157,6 +170,21 @@
 
         button:disabled {
             cursor: not-allowed;
+        }
+
+        .ghost-btn {
+            padding: 0 12px;
+            background: var(--bg-soft);
+            color: var(--text-label);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-md);
+            font-size: 13px;
+            font-weight: 600;
+            white-space: nowrap;
+        }
+
+        .ghost-btn:hover:not(:disabled) {
+            background: var(--border-light);
         }
 
         .preview-btn {
@@ -270,6 +298,7 @@
             background: var(--bg-soft);
             border: 1px solid var(--border);
             border-radius: 6px;
+            white-space: nowrap;
         }
 
         .copy-btn:hover {
@@ -297,6 +326,19 @@
             .controls-grid {
                 grid-template-columns: 1fr;
             }
+
+            .input-group {
+                flex-wrap: wrap;
+            }
+
+            .input-group input {
+                flex: 1 1 100%;
+            }
+
+            .input-group .ghost-btn,
+            .input-group .copy-btn {
+                padding: 8px 12px;
+            }
         }
     </style>
 </head>
@@ -312,7 +354,11 @@
                 <div class="field-header">
                     <label for="api-key">🔑 API Key bảo mật (tự lưu trên trình duyệt):</label>
                 </div>
-                <input type="password" id="api-key" placeholder="Nhập mã TTS_API_KEY bạn đã cài trên Render..." autocomplete="off">
+                <div class="input-group">
+                    <input type="password" id="api-key" placeholder="Nhập mã TTS_API_KEY bạn đã cài trên Render..." autocomplete="off">
+                    <button type="button" id="toggle-key-btn" class="ghost-btn" aria-label="Hiện hoặc ẩn API Key">👁️ Hiện</button>
+                    <button type="button" id="copy-key-btn" class="copy-btn" aria-label="Sao chép API Key">Copy</button>
+                </div>
             </div>
 
             <div class="field">
@@ -387,6 +433,8 @@
             const elements = {
                 form: document.getElementById("tts-form"),
                 apiKey: document.getElementById("api-key"),
+                toggleKeyBtn: document.getElementById("toggle-key-btn"),
+                copyKeyBtn: document.getElementById("copy-key-btn"),
                 text: document.getElementById("text"),
                 charCount: document.getElementById("char-count"),
                 preset: document.getElementById("preset"),
@@ -550,16 +598,25 @@
                 }
             }
 
-            async function handleCopySnippet() {
-                const textToCopy = elements.apiSnippet.textContent;
-                if (!textToCopy) return;
+            function handleToggleKeyVisibility() {
+                const isHidden = elements.apiKey.type === "password";
+                elements.apiKey.type = isHidden ? "text" : "password";
+                elements.toggleKeyBtn.textContent = isHidden ? "🙈 Ẩn" : "👁️ Hiện";
+            }
+
+            async function copyTextWithFeedback(textToCopy, buttonEl, emptyMessage) {
+                clearError();
+                if (!textToCopy) {
+                    if (emptyMessage) showError(emptyMessage);
+                    return;
+                }
 
                 try {
                     await navigator.clipboard.writeText(textToCopy);
-                    const originalLabel = elements.copyBtn.textContent;
-                    elements.copyBtn.textContent = "Đã copy";
+                    const originalLabel = buttonEl.textContent;
+                    buttonEl.textContent = "Đã copy";
                     setTimeout(() => {
-                        elements.copyBtn.textContent = originalLabel;
+                        buttonEl.textContent = originalLabel;
                     }, 1500);
                 } catch {
                     showError("Không thể sao chép tự động, vui lòng bôi đen thủ công.");
@@ -571,12 +628,23 @@
                 localStorage.setItem(STORAGE_KEY, elements.apiKey.value.trim());
             });
 
+            elements.toggleKeyBtn.addEventListener("click", handleToggleKeyVisibility);
+            elements.copyKeyBtn.addEventListener("click", () => {
+                copyTextWithFeedback(
+                    elements.apiKey.value.trim(),
+                    elements.copyKeyBtn,
+                    "Chưa có API Key để sao chép."
+                );
+            });
+
             elements.text.addEventListener("input", updateCharCount);
             elements.preset.addEventListener("change", updateApiSnippet);
             elements.rate.addEventListener("change", updateApiSnippet);
             elements.previewBtn.addEventListener("click", handlePreviewVoice);
             elements.form.addEventListener("submit", handleGenerateTts);
-            elements.copyBtn.addEventListener("click", handleCopySnippet);
+            elements.copyBtn.addEventListener("click", () => {
+                copyTextWithFeedback(elements.apiSnippet.textContent, elements.copyBtn);
+            });
 
             window.addEventListener("beforeunload", () => {
                 if (activeResultObjectUrl) {
