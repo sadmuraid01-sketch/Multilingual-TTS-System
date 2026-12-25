@@ -1,70 +1,275 @@
+import asyncio
 import hashlib
 import hmac
 import os
+import re
 import tempfile
+import time
+from dataclasses import dataclass
 from pathlib import Path
-from typing import Literal, Optional
+from typing import Any, Optional, Union
 
 import edge_tts
 from fastapi import BackgroundTasks, FastAPI, Header, HTTPException, Query
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
-app = FastAPI(title="Multilingual TTS API")
-API_KEY = os.getenv("TTS_API_KEY", "")
+app = FastAPI(title="Multilingual TTS API", version="2.0.0")
 
-VOICE_PRESETS = {
-    "vi_hoaimy_chuan": {"voice": "vi-VN-HoaiMyNeural", "rate": "+0%", "pitch": "+0Hz", "volume": "+0%"},
-    "vi_hoaimy_ke_chuyen": {"voice": "vi-VN-HoaiMyNeural", "rate": "-6%", "pitch": "+3Hz", "volume": "+0%"},
-    "vi_namminh_ban_tin": {"voice": "vi-VN-NamMinhNeural", "rate": "+8%", "pitch": "-3Hz", "volume": "+0%"},
-    "vi_namminh_tram_am": {"voice": "vi-VN-NamMinhNeural", "rate": "-4%", "pitch": "-10Hz", "volume": "+0%"},
-    "en_aria_tu_nhien": {"voice": "en-US-AriaNeural", "rate": "+0%", "pitch": "+0Hz", "volume": "+0%"},
-    "en_andrew_podcast": {"voice": "en-US-AndrewMultilingualNeural", "rate": "+0%", "pitch": "-2Hz", "volume": "+0%"},
+API_KEY = os.getenv("TTS_API_KEY", "").strip()
+TMP_DIR = Path(tempfile.gettempdir()) / "tts_studio_cache"
+TMP_DIR.mkdir(parents=True, exist_ok=True)
+STATIC_DIR = Path(__file__).parent / "static"
+
+_VOICES_CACHE: dict[str, Any] = {"expires_at": 0.0, "data": None}
+_VOICES_TTL_SECONDS = 3600.0
+_SYNTH_SEMAPHORE = asyncio.Semaphore(3)
+
+
+def fmt_pct(value: int) -> str:
+    return f"{value:+d}%"
+
+
+def fmt_hz(value: int) -> str:
+    return f"{value:+d}Hz"
+
+
+def parse_signed_number(value: Union[int, float, str], *, min_v: int, max_v: int, field_name: str) -> int:
+    if isinstance(value, bool):
+        raise ValueError(f"{field_name} không hợp lệ")
+    if isinstance(value, (int, float)):
+        num = int(round(value))
+    elif isinstance(value, str):
+        cleaned = value.strip().lower()
+        cleaned = re.sub(r"(%|hz)$", "", cleaned).strip()
+        if not cleaned:
+            raise ValueError(f"{field_name} rỗng")
+        num = int(round(float(cleaned)))
+    else:
+        raise ValueError(f"{field_name} không hỗ trợ kiểu dữ liệu này")
+
+    if num < min_v or num > max_v:
+        raise ValueError(f"{field_name} phải nằm trong khoảng [{min_v}, {max_v}]")
+    return num
+
+
+@dataclass(frozen=True)
+class VoicePreset:
+    label: str
+    voice: str
+    rate: int = 0
+    pitch: int = 0
+    volume: int = 0
+
+
+VOICE_PRESETS: dict[str, VoicePreset] = {
+    "vi_hoaimy_chuan": VoicePreset("Hoài My Chuẩn", "vi-VN-HoaiMyNeural"),
+    "vi_hoaimy_ke_chuyen": VoicePreset("Kể chuyện", "vi-VN-HoaiMyNeural", rate=-6, pitch=3),
+    "vi_namminh_ban_tin": VoicePreset("Bản tin", "vi-VN-NamMinhNeural", rate=8, pitch=-3),
+    "vi_namminh_tram_am": VoicePreset("Trầm ấm", "vi-VN-NamMinhNeural", rate=-4, pitch=-10),
+    "en_aria_tu_nhien": VoicePreset("EN Aria", "en-US-AriaNeural"),
+    "en_andrew_podcast": VoicePreset("EN Podcast", "en-US-AndrewMultilingualNeural", pitch=-2),
 }
+
 
 class TTSRequest(BaseModel):
     text: str = Field(..., min_length=1, max_length=15000)
     preset: Optional[str] = None
     voice: str = "vi-VN-HoaiMyNeural"
-    rate: str = "+0%"
-    pitch: str = "+0Hz"
-    volume: str = "+0%"
+    rate: Union[int, float, str] = 0
+    pitch: Union[int, float, str] = 0
+    volume: Union[int, float, str] = 0
 
-def verify_key(header_key: Optional[str], query_key: Optional[str]) -> None:
-    provided = header_key or query_key or ""
+    @field_validator("rate")
+    @classmethod
+    def validate_rate(cls, v: Union[int, float, str]) -> int:
+        return parse_signed_number(v, min_v=-50, max_v=100, field_name="rate")
+
+    @field_validator("pitch")
+    @classmethod
+    def validate_pitch(cls, v: Union[int, float, str]) -> int:
+        return parse_signed_number(v, min_v=-50, max_v=50, field_name="pitch")
+
+    @field_validator("volume")
+    @classmethod
+    def validate_volume(cls, v: Union[int, float, str]) -> int:
+        return parse_signed_number(v, min_v=-50, max_v=50, field_name="volume")
+
+
+def verify_api_key(header_key: Optional[str], query_key: Optional[str]) -> None:
+    provided = (header_key or query_key or "").strip()
     if not API_KEY or not hmac.compare_digest(provided, API_KEY):
-        raise HTTPException(status_code=401, detail="Invalid API Key")
+        raise HTTPException(status_code=401, detail="API Key không hợp lệ")
+
+
+def resolve_params(
+    *,
+    text: str,
+    preset: Optional[str],
+    voice: str,
+    rate: int,
+    pitch: int,
+    volume: int,
+) -> tuple[str, int, int, int, dict[str, str]]:
+    clean_text = text.strip()
+    if not clean_text:
+        raise HTTPException(status_code=422, detail="Nội dung văn bản không được để trống")
+
+    preset_cfg = VOICE_PRESETS.get(preset or "")
+    final_voice = (voice or "").strip() or (preset_cfg.voice if preset_cfg else "vi-VN-HoaiMyNeural")
+
+    if preset_cfg and voice == "vi-VN-HoaiMyNeural" and preset:
+        final_voice = preset_cfg.voice
+
+    final_rate = preset_cfg.rate if (preset_cfg and rate == 0) else rate
+    final_pitch = preset_cfg.pitch if (preset_cfg and pitch == 0) else pitch
+    final_volume = preset_cfg.volume if (preset_cfg and volume == 0) else volume
+
+    edge_kwargs = {
+        "voice": final_voice,
+        "rate": fmt_pct(final_rate),
+        "pitch": fmt_hz(final_pitch),
+        "volume": fmt_pct(final_volume),
+    }
+    return clean_text, final_rate, final_pitch, final_volume, edge_kwargs
+
+
+def cleanup_old_temp_files(max_age_seconds: int = 3600) -> None:
+    now = time.time()
+    for file_path in TMP_DIR.glob("tts_*.mp3"):
+        try:
+            if now - file_path.stat().st_mtime > max_age_seconds:
+                file_path.unlink(missing_ok=True)
+        except OSError:
+            pass
+
+
+async def synthesize_to_file(text: str, edge_kwargs: dict[str, str]) -> Path:
+    digest = hashlib.sha256(
+        f"{edge_kwargs['voice']}|{edge_kwargs['rate']}|{edge_kwargs['pitch']}|{edge_kwargs['volume']}|{text}".encode("utf-8")
+    ).hexdigest()[:20]
+    out_path = TMP_DIR / f"tts_{digest}.mp3"
+
+    if out_path.exists() and out_path.stat().st_size > 0:
+        return out_path
+
+    async with _SYNTH_SEMAPHORE:
+        if out_path.exists() and out_path.stat().st_size > 0:
+            return out_path
+        tmp_write = TMP_DIR / f"tmp_{digest}_{os.getpid()}.mp3"
+        try:
+            communicate = edge_tts.Communicate(
+                text,
+                voice=edge_kwargs["voice"],
+                rate=edge_kwargs["rate"],
+                pitch=edge_kwargs["pitch"],
+                volume=edge_kwargs["volume"],
+            )
+            await communicate.save(str(tmp_write))
+            os.replace(tmp_write, out_path)
+        except Exception as exc:
+            tmp_write.unlink(missing_ok=True)
+            raise HTTPException(status_code=503, detail=f"Lỗi tổng hợp Edge TTS: {exc}") from exc
+
+    return out_path
+
+
+@app.get("/health")
+async def health() -> dict[str, str]:
+    return {"status": "ok"}
+
 
 @app.get("/voices")
-async def list_voices(locale: Optional[str] = None):
-    voices = await edge_tts.list_voices()
+async def list_voices(locale: Optional[str] = Query(default=None)) -> dict[str, Any]:
+    now = time.time()
+    if _VOICES_CACHE["data"] is None or now >= _VOICES_CACHE["expires_at"]:
+        try:
+            voices = await edge_tts.list_voices()
+        except Exception as exc:
+            raise HTTPException(status_code=503, detail=f"Không tải được danh sách giọng: {exc}") from exc
+        _VOICES_CACHE["data"] = voices
+        _VOICES_CACHE["expires_at"] = now + _VOICES_TTL_SECONDS
+
+    voices = _VOICES_CACHE["data"] or []
     if locale:
-        voices = [v for v in voices if v.get("Locale", "").lower().startswith(locale.lower())]
-    return {"presets": VOICE_PRESETS, "voices": voices}
+        prefix = locale.strip().lower()
+        voices = [v for v in voices if str(v.get("Locale", "")).lower().startswith(prefix)]
+
+    presets_out = {
+        key: {
+            "label": p.label,
+            "voice": p.voice,
+            "rate": p.rate,
+            "pitch": p.pitch,
+            "volume": p.volume,
+        }
+        for key, p in VOICE_PRESETS.items()
+    }
+    return {"presets": presets_out, "voices": voices}
+
 
 @app.post("/tts")
-async def synthesize(
+async def tts_post(
     req: TTSRequest,
     background_tasks: BackgroundTasks,
-    x_api_key: Optional[str] = Header(default=None),
+    x_api_key: Optional[str] = Header(default=None, alias="X-API-Key"),
     api_key: Optional[str] = Query(default=None),
-):
-    verify_key(x_api_key, api_key)
-    cfg = VOICE_PRESETS.get(req.preset or "", {})
-    voice = cfg.get("voice", req.voice)
-    rate = req.rate if req.rate != "+0%" else cfg.get("rate", "+0%")
-    pitch = req.pitch if req.pitch != "+0Hz" else cfg.get("pitch", "+0Hz")
-    volume = req.volume if req.volume != "+0%" else cfg.get("volume", "+0%")
+) -> FileResponse:
+    verify_api_key(x_api_key, api_key)
+    clean_text, _, _, _, edge_kwargs = resolve_params(
+        text=req.text,
+        preset=req.preset,
+        voice=req.voice,
+        rate=req.rate,
+        pitch=req.pitch,
+        volume=req.volume,
+    )
+    out_path = await synthesize_to_file(clean_text, edge_kwargs)
+    background_tasks.add_task(cleanup_old_temp_files)
+    return FileResponse(out_path, media_type="audio/mpeg", filename="tts_output.mp3")
 
-    digest = hashlib.sha256(f"{voice}|{rate}|{pitch}|{volume}|{req.text}".encode()).hexdigest()[:16]
-    tmp_path = Path(tempfile.gettempdir()) / f"tts_{digest}.mp3"
 
-    communicate = edge_tts.Communicate(req.text, voice=voice, rate=rate, pitch=pitch, volume=volume)
-    await communicate.save(str(tmp_path))
-    background_tasks.add_task(lambda p: p.unlink(missing_ok=True), tmp_path)
-    return FileResponse(tmp_path, media_type="audio/mpeg", filename=f"{digest}.mp3")
+@app.get("/tts")
+async def tts_get(
+    background_tasks: BackgroundTasks,
+    text: str = Query(..., min_length=1, max_length=4000),
+    preset: Optional[str] = Query(default=None),
+    voice: str = Query(default="vi-VN-HoaiMyNeural"),
+    rate: Union[int, str] = Query(default=0),
+    pitch: Union[int, str] = Query(default=0),
+    volume: Union[int, str] = Query(default=0),
+    x_api_key: Optional[str] = Header(default=None, alias="X-API-Key"),
+    api_key: Optional[str] = Query(default=None),
+) -> FileResponse:
+    verify_api_key(x_api_key, api_key)
+    try:
+        r_int = parse_signed_number(rate, min_v=-50, max_v=100, field_name="rate")
+        p_int = parse_signed_number(pitch, min_v=-50, max_v=50, field_name="pitch")
+        v_int = parse_signed_number(volume, min_v=-50, max_v=50, field_name="volume")
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
 
-static_dir = Path(__file__).parent / "static"
-if static_dir.exists():
-    app.mount("/", StaticFiles(directory=static_dir, html=True), name="static")
+    clean_text, _, _, _, edge_kwargs = resolve_params(
+        text=text,
+        preset=preset,
+        voice=voice,
+        rate=r_int,
+        pitch=p_int,
+        volume=v_int,
+    )
+    out_path = await synthesize_to_file(clean_text, edge_kwargs)
+    background_tasks.add_task(cleanup_old_temp_files)
+    return FileResponse(out_path, media_type="audio/mpeg", filename="tts_output.mp3")
+
+
+@app.get("/")
+async def index():
+    index_file = STATIC_DIR / "index.html"
+    if index_file.exists():
+        return FileResponse(index_file, media_type="text/html; charset=utf-8")
+    return JSONResponse({"message": "TTS API is running"})
+
+
+if STATIC_DIR.exists():
+    app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
