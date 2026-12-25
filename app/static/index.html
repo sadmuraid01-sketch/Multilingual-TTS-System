@@ -6,198 +6,554 @@
     <title>Giọng Đọc AI Tiếng Việt Miễn Phí</title>
     <link rel="icon" type="image/png" href="/static/favicon.png">
     <style>
-        * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+        :root {
+            --bg-page: #f3f4f6;
+            --bg-card: #ffffff;
+            --bg-soft: #f9fafb;
+            --bg-accent-soft: #eef2ff;
+            --bg-accent-hover: #dbeafe;
+            --primary: #2563eb;
+            --primary-hover: #1d4ed8;
+            --primary-disabled: #93c5fd;
+            --success: #10b981;
+            --success-hover: #059669;
+            --danger-bg: #fef2f2;
+            --danger-border: #fecaca;
+            --danger-text: #b91c1c;
+            --text-main: #111827;
+            --text-label: #374151;
+            --text-muted: #6b7280;
+            --border: #d1d5db;
+            --border-light: #e5e7eb;
+            --radius-lg: 16px;
+            --radius-md: 10px;
+            --radius-sm: 8px;
+            --shadow: 0 10px 25px rgba(0, 0, 0, 0.08);
+        }
+
+        *,
+        *::before,
+        *::after {
+            box-sizing: border-box;
+        }
+
         body {
-            background: #f3f4f6;
             margin: 0;
             padding: 20px;
+            min-height: 100vh;
             display: flex;
             justify-content: center;
             align-items: center;
-            min-height: 100vh;
+            background: var(--bg-page);
+            color: var(--text-main);
+            font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            line-height: 1.5;
         }
+
         .card {
-            background: #ffffff;
             width: 100%;
-            max-width: 640px;
+            max-width: 680px;
             padding: 32px;
-            border-radius: 16px;
-            box-shadow: 0 10px 25px rgba(0,0,0,0.08);
+            background: var(--bg-card);
+            border-radius: var(--radius-lg);
+            box-shadow: var(--shadow);
         }
-        h1 { margin: 0 0 8px; font-size: 24px; color: #111827; text-align: center; }
-        p.sub { margin: 0 0 24px; font-size: 14px; color: #6b7280; text-align: center; }
-        label { display: block; font-weight: 600; font-size: 14px; color: #374151; margin-bottom: 6px; }
-        textarea {
-            width: 100%;
-            height: 140px;
-            padding: 12px;
-            border: 1px solid #d1d5db;
-            border-radius: 10px;
-            font-size: 15px;
-            resize: vertical;
+
+        .header {
+            text-align: center;
+            margin-bottom: 24px;
+        }
+
+        .header h1 {
+            margin: 0 0 8px;
+            font-size: 24px;
+            font-weight: 700;
+            color: var(--text-main);
+        }
+
+        .header p {
+            margin: 0;
+            font-size: 14px;
+            color: var(--text-muted);
+        }
+
+        .field {
             margin-bottom: 18px;
         }
-        textarea:focus, select:focus { outline: none; border-color: #2563eb; }
-        .row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 20px; }
+
+        .field-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 6px;
+        }
+
+        label {
+            display: block;
+            font-size: 14px;
+            font-weight: 600;
+            color: var(--text-label);
+        }
+
+        .char-count {
+            font-size: 12px;
+            color: var(--text-muted);
+        }
+
+        textarea {
+            width: 100%;
+            min-height: 136px;
+            padding: 12px 14px;
+            border: 1px solid var(--border);
+            border-radius: var(--radius-md);
+            font-size: 15px;
+            font-family: inherit;
+            color: var(--text-main);
+            resize: vertical;
+            transition: border-color 0.2s, box-shadow 0.2s;
+        }
+
+        textarea:focus,
+        select:focus {
+            outline: none;
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+        }
+
+        .controls-grid {
+            display: grid;
+            grid-template-columns: 1.45fr 1fr;
+            gap: 16px;
+            margin-bottom: 20px;
+        }
+
+        .voice-group {
+            display: flex;
+            gap: 8px;
+        }
+
         select {
             width: 100%;
             padding: 10px 12px;
-            border: 1px solid #d1d5db;
-            border-radius: 10px;
+            border: 1px solid var(--border);
+            border-radius: var(--radius-md);
             font-size: 14px;
-            background: #fff;
+            background: var(--bg-card);
+            color: var(--text-main);
+            cursor: pointer;
+            transition: border-color 0.2s, box-shadow 0.2s;
         }
+
         button {
+            font-family: inherit;
+            cursor: pointer;
+            transition: background-color 0.2s, border-color 0.2s, opacity 0.2s;
+        }
+
+        button:disabled {
+            cursor: not-allowed;
+        }
+
+        .preview-btn {
+            padding: 0 14px;
+            background: var(--bg-accent-soft);
+            color: var(--primary);
+            border: 1px solid #c7d2fe;
+            border-radius: var(--radius-md);
+            font-size: 13px;
+            font-weight: 600;
+            white-space: nowrap;
+        }
+
+        .preview-btn:hover:not(:disabled) {
+            background: var(--bg-accent-hover);
+        }
+
+        .preview-btn:disabled {
+            background: var(--bg-page);
+            color: #9ca3af;
+            border-color: var(--border-light);
+        }
+
+        .main-btn {
             width: 100%;
-            padding: 14px;
-            background: #2563eb;
-            color: #fff;
+            padding: 14px 18px;
+            background: var(--primary);
+            color: #ffffff;
             border: none;
-            border-radius: 10px;
+            border-radius: var(--radius-md);
             font-size: 16px;
             font-weight: 600;
-            cursor: pointer;
-            transition: background 0.2s;
         }
-        button:hover { background: #1d4ed8; }
-        button:disabled { background: #93c5fd; cursor: not-allowed; }
-        .result { margin-top: 24px; display: none; text-align: center; }
-        audio { width: 100%; margin-bottom: 12px; }
+
+        .main-btn:hover:not(:disabled) {
+            background: var(--primary-hover);
+        }
+
+        .main-btn:disabled {
+            background: var(--primary-disabled);
+        }
+
+        .alert {
+            display: none;
+            margin-top: 14px;
+            padding: 10px 14px;
+            border-radius: var(--radius-sm);
+            background: var(--danger-bg);
+            border: 1px solid var(--danger-border);
+            color: var(--danger-text);
+            font-size: 13px;
+        }
+
+        .alert.show {
+            display: block;
+        }
+
+        .result {
+            display: none;
+            margin-top: 24px;
+            padding-top: 20px;
+            border-top: 1px solid var(--border-light);
+            text-align: center;
+        }
+
+        .result.show {
+            display: block;
+        }
+
+        audio {
+            width: 100%;
+            margin-bottom: 14px;
+        }
+
         .download-btn {
             display: inline-block;
             padding: 10px 20px;
-            background: #10b981;
-            color: #fff;
+            background: var(--success);
+            color: #ffffff;
             text-decoration: none;
-            border-radius: 8px;
+            border-radius: var(--radius-sm);
             font-size: 14px;
             font-weight: 600;
+            transition: background-color 0.2s;
         }
-        .download-btn:hover { background: #059669; }
+
+        .download-btn:hover {
+            background: var(--success-hover);
+        }
+
         .api-box {
             margin-top: 28px;
             padding-top: 18px;
-            border-top: 1px solid #e5e7eb;
+            border-top: 1px solid var(--border-light);
             font-size: 13px;
             color: #4b5563;
         }
+
+        .api-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .copy-btn {
+            padding: 4px 10px;
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--text-label);
+            background: var(--bg-soft);
+            border: 1px solid var(--border);
+            border-radius: 6px;
+        }
+
+        .copy-btn:hover {
+            background: var(--border-light);
+        }
+
         code {
             display: block;
-            background: #f9fafb;
-            padding: 10px;
-            border-radius: 8px;
-            border: 1px solid #e5e7eb;
-            margin-top: 6px;
+            margin-top: 8px;
+            padding: 10px 12px;
+            background: var(--bg-soft);
+            border: 1px solid var(--border-light);
+            border-radius: var(--radius-sm);
             word-break: break-all;
             color: #1f2937;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+            font-size: 12.5px;
+        }
+
+        @media (max-width: 600px) {
+            .card {
+                padding: 20px;
+            }
+
+            .controls-grid {
+                grid-template-columns: 1fr;
+            }
         }
     </style>
 </head>
 <body>
-    <div class="card">
-        <h1>🎙️ Chuyển Văn Bản Thành Giọng Nói AI</h1>
-        <p class="sub">Miễn phí không giới hạn · Tùy biến sắc thái Tiếng Việt & Tiếng Anh</p>
+    <main class="card">
+        <header class="header">
+            <h1>🎙️ Chuyển Văn Bản Thành Giọng Nói AI</h1>
+            <p>Miễn phí không giới hạn · Tùy biến sắc thái Tiếng Việt &amp; Tiếng Anh</p>
+        </header>
 
-        <label for="text">Nhập nội dung văn bản:</label>
-        <textarea id="text" placeholder="Nhập nội dung bạn muốn AI đọc tại đây...">Xin chào các bạn! Đây là hệ thống chuyển văn bản thành giọng nói miễn phí với nhiều sắc thái giọng khác nhau.</textarea>
-
-        <div class="row">
-            <div>
-                <label for="preset">Chọn giọng đọc:</label>
-                <select id="preset">
-                    <optgroup label="🇻🇳 Tiếng Việt (Nữ)">
-                        <option value="vi-VN-HoaiMyNeural|+0Hz" selected>Hoài My (Nữ chuẩn)</option>
-                        <option value="vi-VN-HoaiMyNeural|-8Hz">Nữ trầm ấm (Đọc truyện / Tâm sự)</option>
-                        <option value="vi-VN-HoaiMyNeural|+10Hz">Nữ trẻ trung (Review / Quảng cáo)</option>
-                        <option value="vi-VN-HoaiMyNeural|+22Hz">Giọng cao / Hoạt hình</option>
-                    </optgroup>
-                    <optgroup label="🇻🇳 Tiếng Việt (Nam)">
-                        <option value="vi-VN-NamMinhNeural|+0Hz">Nam Minh (Nam chuẩn)</option>
-                        <option value="vi-VN-NamMinhNeural|-12Hz">Nam trầm khàn (Kể chuyện ma / Phim)</option>
-                        <option value="vi-VN-NamMinhNeural|-5Hz">Nam trung niên (Tin tức / Thuyết minh)</option>
-                        <option value="vi-VN-NamMinhNeural|+12Hz">Nam thanh niên (Năng động)</option>
-                    </optgroup>
-                    <optgroup label="🇺🇸 Tiếng Anh (Mỹ)">
-                        <option value="en-US-AriaNeural|+0Hz">Aria (Nữ - Tự nhiên)</option>
-                        <option value="en-US-GuyNeural|+0Hz">Guy (Nam - Trầm ấm)</option>
-                        <option value="en-US-JennyNeural|+0Hz">Jenny (Nữ - Thân thiện)</option>
-                    </optgroup>
-                </select>
+        <form id="tts-form" novalidate>
+            <div class="field">
+                <div class="field-header">
+                    <label for="text">Nhập nội dung văn bản:</label>
+                    <span id="char-count" class="char-count">0 ký tự</span>
+                </div>
+                <textarea id="text" placeholder="Nhập nội dung bạn muốn AI đọc tại đây...">Xin chào các bạn! Đây là hệ thống chuyển văn bản thành giọng nói miễn phí với nhiều sắc thái giọng khác nhau.</textarea>
             </div>
-            <div>
-                <label for="rate">Tốc độ đọc:</label>
-                <select id="rate">
-                    <option value="-20%">Chậm (-20%)</option>
-                    <option value="-10%">Hơi chậm (-10%)</option>
-                    <option value="+0%" selected>Bình thường (0%)</option>
-                    <option value="+10%">Hơi nhanh (+10%)</option>
-                    <option value="+20%">Nhanh (+20%)</option>
-                </select>
+
+            <div class="controls-grid">
+                <div>
+                    <label for="preset">Chọn giọng đọc:</label>
+                    <div class="voice-group">
+                        <select id="preset">
+                            <optgroup label="🇻🇳 Tiếng Việt (Nữ)">
+                                <option value="vi-VN-HoaiMyNeural|+0Hz" selected>Hoài My (Nữ chuẩn)</option>
+                                <option value="vi-VN-HoaiMyNeural|-8Hz">Nữ trầm ấm (Đọc truyện / Tâm sự)</option>
+                                <option value="vi-VN-HoaiMyNeural|+10Hz">Nữ trẻ trung (Review / Quảng cáo)</option>
+                                <option value="vi-VN-HoaiMyNeural|+22Hz">Giọng cao / Hoạt hình</option>
+                            </optgroup>
+                            <optgroup label="🇻🇳 Tiếng Việt (Nam)">
+                                <option value="vi-VN-NamMinhNeural|+0Hz">Nam Minh (Nam chuẩn)</option>
+                                <option value="vi-VN-NamMinhNeural|-12Hz">Nam trầm khàn (Kể chuyện ma / Phim)</option>
+                                <option value="vi-VN-NamMinhNeural|-5Hz">Nam trung niên (Tin tức / Thuyết minh)</option>
+                                <option value="vi-VN-NamMinhNeural|+12Hz">Nam thanh niên (Năng động)</option>
+                            </optgroup>
+                            <optgroup label="🇺🇸 Tiếng Anh (Mỹ)">
+                                <option value="en-US-AriaNeural|+0Hz">Aria (Nữ - Tự nhiên)</option>
+                                <option value="en-US-GuyNeural|+0Hz">Guy (Nam - Trầm ấm)</option>
+                                <option value="en-US-JennyNeural|+0Hz">Jenny (Nữ - Thân thiện)</option>
+                            </optgroup>
+                        </select>
+                        <button type="button" id="preview-btn" class="preview-btn">🔊 Nghe thử</button>
+                    </div>
+                </div>
+
+                <div>
+                    <label for="rate">Tốc độ đọc:</label>
+                    <select id="rate">
+                        <option value="-20%">Chậm (-20%)</option>
+                        <option value="-10%">Hơi chậm (-10%)</option>
+                        <option value="+0%" selected>Bình thường (0%)</option>
+                        <option value="+10%">Hơi nhanh (+10%)</option>
+                        <option value="+20%">Nhanh (+20%)</option>
+                    </select>
+                </div>
             </div>
-        </div>
 
-        <button id="btn" onclick="generateTTS()">▶ Tạo Giọng Nói Ngay</button>
+            <button type="submit" id="generate-btn" class="main-btn">▶ Tạo Giọng Nói Ngay</button>
+            <div id="alert-box" class="alert" role="alert"></div>
+        </form>
 
-        <div class="result" id="result">
+        <section id="result" class="result" aria-live="polite">
             <audio id="player" controls></audio>
             <a id="download" class="download-btn" download="giong-noi-ai.mp3">⬇️ Tải file MP3 về máy</a>
-        </div>
+        </section>
 
-        <div class="api-box">
-            <strong>🔗 Link gọi API trực tiếp (dùng cho Python / Tool):</strong>
+        <section class="api-box">
+            <div class="api-header">
+                <strong>🔗 Link gọi API trực tiếp (dùng cho Python / Tool):</strong>
+                <button type="button" id="copy-btn" class="copy-btn">Copy</button>
+            </div>
             <code id="api-url"></code>
-        </div>
-    </div>
+        </section>
+    </main>
 
     <script>
-        function updateApiPreview() {
-            const [voice, pitch] = document.getElementById("preset").value.split("|");
-            const rate = document.getElementById("rate").value;
-            document.getElementById("api-url").innerText =
-                `${window.location.origin}/tts?text=Xin+chao&voice=${voice}&rate=${encodeURIComponent(rate)}&pitch=${encodeURIComponent(pitch)}`;
-        }
+        (() => {
+            const elements = {
+                form: document.getElementById("tts-form"),
+                text: document.getElementById("text"),
+                charCount: document.getElementById("char-count"),
+                preset: document.getElementById("preset"),
+                rate: document.getElementById("rate"),
+                previewBtn: document.getElementById("preview-btn"),
+                generateBtn: document.getElementById("generate-btn"),
+                alertBox: document.getElementById("alert-box"),
+                result: document.getElementById("result"),
+                player: document.getElementById("player"),
+                download: document.getElementById("download"),
+                copyBtn: document.getElementById("copy-btn"),
+                apiUrl: document.getElementById("api-url")
+            };
 
-        document.getElementById("preset").addEventListener("change", updateApiPreview);
-        document.getElementById("rate").addEventListener("change", updateApiPreview);
-        updateApiPreview();
+            const previewCache = new Map();
+            let currentPreviewAudio = null;
+            let activeResultObjectUrl = null;
 
-        async function generateTTS() {
-            const text = document.getElementById("text").value.trim();
-            const [voice, pitch] = document.getElementById("preset").value.split("|");
-            const rate = document.getElementById("rate").value;
-            const btn = document.getElementById("btn");
-
-            if (!text) {
-                alert("Vui lòng nhập nội dung văn bản!");
-                return;
+            function getVoiceConfig() {
+                const [voice, pitch] = elements.preset.value.split("|");
+                const rate = elements.rate.value;
+                return { voice, pitch, rate };
             }
 
-            btn.disabled = true;
-            btn.innerText = "⏳ Đang tạo âm thanh...";
+            function buildTtsUrl(text, { voice, pitch, rate }) {
+                const params = new URLSearchParams({
+                    text,
+                    voice,
+                    rate,
+                    pitch
+                });
+                return `/tts?${params.toString()}`;
+            }
 
-            try {
-                const url = `/tts?text=${encodeURIComponent(text)}&voice=${encodeURIComponent(voice)}&rate=${encodeURIComponent(rate)}&pitch=${encodeURIComponent(pitch)}`;
+            function showError(message) {
+                elements.alertBox.textContent = message;
+                elements.alertBox.classList.add("show");
+            }
+
+            function clearError() {
+                elements.alertBox.textContent = "";
+                elements.alertBox.classList.remove("show");
+            }
+
+            function updateCharCount() {
+                const len = elements.text.value.length;
+                elements.charCount.textContent = `${len.toLocaleString("vi-VN")} ký tự`;
+            }
+
+            function updateApiPreview() {
+                const { voice, pitch, rate } = getVoiceConfig();
+                const sampleUrl = buildTtsUrl("Xin chào", { voice, pitch, rate });
+                elements.apiUrl.textContent = `${window.location.origin}${sampleUrl}`;
+            }
+
+            function stopPreviewAudio() {
+                if (currentPreviewAudio) {
+                    currentPreviewAudio.pause();
+                    currentPreviewAudio.currentTime = 0;
+                }
+            }
+
+            async function fetchAudioBlob(url, errorMessage) {
                 const response = await fetch(url);
-                if (!response.ok) throw new Error("Lỗi kết nối server");
-
-                const blob = await response.blob();
-                const audioUrl = URL.createObjectURL(blob);
-
-                const player = document.getElementById("player");
-                player.src = audioUrl;
-                player.play();
-
-                const download = document.getElementById("download");
-                download.href = audioUrl;
-
-                document.getElementById("result").style.display = "block";
-            } catch (err) {
-                alert("Có lỗi xảy ra: " + err.message);
-            } finally {
-                btn.disabled = false;
-                btn.innerText = "▶ Tạo Giọng Nói Ngay";
+                if (!response.ok) {
+                    throw new Error(errorMessage);
+                }
+                return response.blob();
             }
-        }
+
+            async function handlePreviewVoice() {
+                clearError();
+                stopPreviewAudio();
+
+                const config = getVoiceConfig();
+                const cacheKey = `${elements.preset.value}|${config.rate}`;
+
+                if (previewCache.has(cacheKey)) {
+                    currentPreviewAudio = new Audio(previewCache.get(cacheKey));
+                    await currentPreviewAudio.play().catch(() => {});
+                    return;
+                }
+
+                const sampleText = config.voice.startsWith("en-")
+                    ? "Hello! This is a sample preview of my voice."
+                    : "Xin chào! Đây là giọng đọc mẫu để bạn nghe thử.";
+
+                const originalLabel = elements.previewBtn.textContent;
+                elements.previewBtn.disabled = true;
+                elements.previewBtn.textContent = "⏳ Đang tải...";
+
+                try {
+                    const url = buildTtsUrl(sampleText, config);
+                    const blob = await fetchAudioBlob(url, "Không thể tải giọng đọc mẫu.");
+                    const audioUrl = URL.createObjectURL(blob);
+                    previewCache.set(cacheKey, audioUrl);
+
+                    currentPreviewAudio = new Audio(audioUrl);
+                    await currentPreviewAudio.play().catch(() => {});
+                } catch (err) {
+                    showError(`Không thể nghe thử lúc này: ${err.message}`);
+                } finally {
+                    elements.previewBtn.disabled = false;
+                    elements.previewBtn.textContent = originalLabel;
+                }
+            }
+
+            async function handleGenerateTts(event) {
+                event.preventDefault();
+                clearError();
+                stopPreviewAudio();
+
+                const text = elements.text.value.trim();
+                if (!text) {
+                    showError("Vui lòng nhập nội dung văn bản trước khi tạo giọng nói.");
+                    elements.text.focus();
+                    return;
+                }
+
+                const config = getVoiceConfig();
+                const originalLabel = elements.generateBtn.textContent;
+                elements.generateBtn.disabled = true;
+                elements.generateBtn.textContent = "⏳ Đang tạo âm thanh...";
+
+                try {
+                    const url = buildTtsUrl(text, config);
+                    const blob = await fetchAudioBlob(url, "Lỗi kết nối hoặc máy chủ không phản hồi.");
+
+                    if (activeResultObjectUrl) {
+                        URL.revokeObjectURL(activeResultObjectUrl);
+                    }
+
+                    const audioUrl = URL.createObjectURL(blob);
+                    activeResultObjectUrl = audioUrl;
+
+                    elements.player.src = audioUrl;
+                    elements.download.href = audioUrl;
+                    elements.result.classList.add("show");
+                    await elements.player.play().catch(() => {});
+                } catch (err) {
+                    showError(`Có lỗi xảy ra: ${err.message}`);
+                } finally {
+                    elements.generateBtn.disabled = false;
+                    elements.generateBtn.textContent = originalLabel;
+                }
+            }
+
+            async function handleCopyApiUrl() {
+                const textToCopy = elements.apiUrl.textContent;
+                if (!textToCopy) return;
+
+                try {
+                    await navigator.clipboard.writeText(textToCopy);
+                    const originalLabel = elements.copyBtn.textContent;
+                    elements.copyBtn.textContent = "Đã copy";
+                    setTimeout(() => {
+                        elements.copyBtn.textContent = originalLabel;
+                    }, 1500);
+                } catch {
+                    showError("Không thể sao chép tự động, vui lòng bôi đen link API thủ công.");
+                }
+            }
+
+            elements.text.addEventListener("input", updateCharCount);
+            elements.preset.addEventListener("change", updateApiPreview);
+            elements.rate.addEventListener("change", updateApiPreview);
+            elements.previewBtn.addEventListener("click", handlePreviewVoice);
+            elements.form.addEventListener("submit", handleGenerateTts);
+            elements.copyBtn.addEventListener("click", handleCopyApiUrl);
+
+            window.addEventListener("beforeunload", () => {
+                if (activeResultObjectUrl) {
+                    URL.revokeObjectURL(activeResultObjectUrl);
+                }
+                for (const url of previewCache.values()) {
+                    URL.revokeObjectURL(url);
+                }
+            });
+
+            updateCharCount();
+            updateApiPreview();
+        })();
     </script>
 </body>
 </html>
