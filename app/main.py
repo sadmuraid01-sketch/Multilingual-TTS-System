@@ -5,11 +5,12 @@ Banking & Vietnamese TTS System — FastAPI application entry point.
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import AsyncIterator
+import os
 import uuid
 
 import edge_tts
 import uvicorn
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import BackgroundTasks, FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
@@ -29,6 +30,15 @@ from app.shared.responses.base import error_response
 settings = get_settings()
 setup_logging(debug=settings.DEBUG, log_level=settings.LOG_LEVEL)
 logger = get_logger(__name__)
+
+
+def cleanup_file(file_path: str) -> None:
+    """Xóa file âm thanh tạm sau khi đã gửi xong cho người dùng."""
+    try:
+        if os.path.exists(file_path):
+            os.remove(file_path)
+    except Exception as e:
+        logger.warning("Không thể xóa file tạm %s: %s", file_path, e)
 
 
 @asynccontextmanager
@@ -77,9 +87,10 @@ def create_app() -> FastAPI:
         html_path = _static_dir / "index.html"
         return HTMLResponse(content=html_path.read_text(encoding="utf-8"))
 
-    # ── API Đọc Văn Bản Tiếng Việt Tự Do (/tts) ──────────────────────────────
+    # ── API Đọc Văn Bản Tiếng Việt Tự Do (/tts) + Tự Động Dọn File ───────────
     @app.get("/tts")
     async def text_to_speech(
+        background_tasks: BackgroundTasks,
         text: str,
         voice: str = "vi-VN-HoaiMyNeural",
         rate: str = "+0%",
@@ -95,6 +106,9 @@ def create_app() -> FastAPI:
         except Exception as e:
             logger.error("Lỗi tạo giọng nói: %s", e)
             raise HTTPException(status_code=500, detail=f"Lỗi tạo âm thanh: {str(e)}")
+
+        # Tự động xóa file ngay sau khi trả dữ liệu xong
+        background_tasks.add_task(cleanup_file, str(out_file))
 
         return FileResponse(path=str(out_file), media_type="audio/mpeg", filename="voice.mp3")
 
