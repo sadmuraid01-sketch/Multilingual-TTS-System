@@ -1,21 +1,17 @@
 """
-Banking TTS System — FastAPI application entry point.
-
-Startup:
-    uvicorn app.main:app --reload
-
-Or directly:
-    python -m app.main
+Banking & Vietnamese TTS System — FastAPI application entry point.
 """
 
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import AsyncIterator
+import uuid
 
+import edge_tts
 import uvicorn
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import HTMLResponse, JSONResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.core.config import get_settings
@@ -35,19 +31,12 @@ setup_logging(debug=settings.DEBUG, log_level=settings.LOG_LEVEL)
 logger = get_logger(__name__)
 
 
-# ---------------------------------------------------------------------------
-# Lifespan — startup / shutdown
-# ---------------------------------------------------------------------------
-
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-    """Application lifespan: create directories and wire up services on startup."""
-    # Ensure audio output directory exists
     audio_dir = Path(settings.AUDIO_OUTPUT_DIR)
     audio_dir.mkdir(parents=True, exist_ok=True)
     logger.info("Audio output directory ready: %s", audio_dir.resolve())
 
-    # Attach services to app state
     app.state.announcement_service = AnnouncementService(
         audio_dir=audio_dir,
         ttl_seconds=settings.AUDIO_TTL_SECONDS,
@@ -64,49 +53,56 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     logger.info("🛑 %s shutting down.", settings.APP_NAME)
 
 
-# ---------------------------------------------------------------------------
-# Application factory
-# ---------------------------------------------------------------------------
-
 def create_app() -> FastAPI:
-    """Create and configure the FastAPI application."""
     app = FastAPI(
-        title=settings.APP_NAME,
+        title="Vietnamese & Multilingual TTS API",
         version=settings.APP_VERSION,
-        description=(
-            "A multilingual banking queue announcement system powered by Microsoft Edge-TTS. "
-            "Supports English, Bangla, Japanese, German, and Spanish."
-        ),
+        description="Free Text-to-Speech API powered by Microsoft Edge-TTS",
         docs_url="/docs",
         redoc_url="/redoc",
         lifespan=lifespan,
     )
 
-    # ── Middleware (outermost middleware added last) ──────────────────────────
     add_cors_middleware(app, settings)
     app.add_middleware(RequestLoggingMiddleware)
     app.add_middleware(SecurityHeadersMiddleware)
 
-    # ── Static files ─────────────────────────────────────────────────────────
-    # Use an absolute path anchored to this file so the app works regardless
-    # of the CWD when uvicorn is started (e.g. from the project root).
     _static_dir = Path(__file__).resolve().parent / "static"
-    _static_dir.joinpath("generated_audio").mkdir(parents=True, exist_ok=True)
+    _generated_dir = _static_dir / "generated_audio"
+    _generated_dir.mkdir(parents=True, exist_ok=True)
     app.mount("/static", StaticFiles(directory=str(_static_dir)), name="static")
 
-    # ── Root page ─────────────────────────────────────────────────────────────
     @app.get("/", response_class=HTMLResponse, include_in_schema=False)
     async def index() -> HTMLResponse:
-        """Serve the static landing page at the application root."""
         html_path = _static_dir / "index.html"
         return HTMLResponse(content=html_path.read_text(encoding="utf-8"))
 
-    # ── Routers ──────────────────────────────────────────────────────────────
+    # ── API Đọc Văn Bản Tiếng Việt Tự Do (/tts) ──────────────────────────────
+    @app.get("/tts")
+    async def text_to_speech(
+        text: str,
+        voice: str = "vi-VN-HoaiMyNeural",
+        rate: str = "+0%",
+        pitch: str = "+0Hz",
+    ):
+        if not text or not text.strip():
+            raise HTTPException(status_code=400, detail="Vui lòng nhập nội dung văn bản (text)")
+
+        out_file = _generated_dir / f"{uuid.uuid4().hex}.mp3"
+        try:
+            communicate = edge_tts.Communicate(text=text, voice=voice, rate=rate, pitch=pitch)
+            await communicate.save(str(out_file))
+        except Exception as e:
+            logger.error("Lỗi tạo giọng nói: %s", e)
+            raise HTTPException(status_code=500, detail=f"Lỗi tạo âm thanh: {str(e)}")
+
+        return FileResponse(path=str(out_file), media_type="audio/mpeg", filename="voice.mp3")
+
+    # ── Routers cũ (giữ nguyên để /api/v1/health hoạt động) ──────────────────
     app.include_router(health_router)
     app.include_router(voice_router)
     app.include_router(announcement_router)
 
-    # ── Exception handlers ────────────────────────────────────────────────────
     @app.exception_handler(BankingTTSException)
     async def banking_tts_exception_handler(
         request: Request, exc: BankingTTSException
@@ -149,11 +145,6 @@ def create_app() -> FastAPI:
 
 
 app = create_app()
-
-
-# ---------------------------------------------------------------------------
-# Direct execution
-# ---------------------------------------------------------------------------
 
 if __name__ == "__main__":
     uvicorn.run(
