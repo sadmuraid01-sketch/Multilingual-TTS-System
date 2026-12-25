@@ -5,7 +5,6 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Giọng Đọc AI Tiếng Việt Miễn Phí</title>
     <link rel="icon" type="image/png" href="/static/favicon.png">
-
     <style>
         * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
         body {
@@ -97,22 +96,32 @@
 <body>
     <div class="card">
         <h1>🎙️ Chuyển Văn Bản Thành Giọng Nói AI</h1>
-        <p class="sub">Miễn phí không giới hạn · Hỗ trợ Tiếng Việt & Đa ngôn ngữ</p>
+        <p class="sub">Miễn phí không giới hạn · Tùy biến sắc thái Tiếng Việt & Tiếng Anh</p>
 
         <label for="text">Nhập nội dung văn bản:</label>
-        <textarea id="text" placeholder="Nhập nội dung bạn muốn AI đọc tại đây...">Xin chào các bạn! Chào mừng bạn đến với hệ thống chuyển văn bản thành giọng nói miễn phí.</textarea>
+        <textarea id="text" placeholder="Nhập nội dung bạn muốn AI đọc tại đây...">Xin chào các bạn! Đây là hệ thống chuyển văn bản thành giọng nói miễn phí với nhiều sắc thái giọng khác nhau.</textarea>
 
         <div class="row">
             <div>
-                <label for="voice">Chọn giọng đọc:</label>
-                <select id="voice">
-                    <option value="vi-VN-HoaiMyNeural">🇻🇳 Hoài My (Nữ - Miền Bắc)</option>
-                    <option value="vi-VN-NamMinhNeural">🇻🇳 Nam Minh (Nam - Miền Bắc)</option>
-                    <option value="en-US-AriaNeural">🇺🇸 Aria (Nữ - Tiếng Anh Mỹ)</option>
-                    <option value="en-US-GuyNeural">🇺🇸 Guy (Nam - Tiếng Anh Mỹ)</option>
-                    <option value="ja-JP-NanamiNeural">🇯🇵 Nanami (Nữ - Tiếng Nhật)</option>
-                    <option value="ko-KR-SunHiNeural">🇰🇷 SunHi (Nữ - Tiếng Hàn)</option>
-                    <option value="zh-CN-XiaoxiaoNeural">🇨🇳 Xiaoxiao (Nữ - Tiếng Trung)</option>
+                <label for="preset">Chọn giọng đọc:</label>
+                <select id="preset">
+                    <optgroup label="🇻🇳 Tiếng Việt (Nữ)">
+                        <option value="vi-VN-HoaiMyNeural|+0Hz" selected>Hoài My (Nữ chuẩn)</option>
+                        <option value="vi-VN-HoaiMyNeural|-8Hz">Nữ trầm ấm (Đọc truyện / Tâm sự)</option>
+                        <option value="vi-VN-HoaiMyNeural|+10Hz">Nữ trẻ trung (Review / Quảng cáo)</option>
+                        <option value="vi-VN-HoaiMyNeural|+22Hz">Giọng cao / Hoạt hình</option>
+                    </optgroup>
+                    <optgroup label="🇻🇳 Tiếng Việt (Nam)">
+                        <option value="vi-VN-NamMinhNeural|+0Hz">Nam Minh (Nam chuẩn)</option>
+                        <option value="vi-VN-NamMinhNeural|-12Hz">Nam trầm khàn (Kể chuyện ma / Phim)</option>
+                        <option value="vi-VN-NamMinhNeural|-5Hz">Nam trung niên (Tin tức / Thuyết minh)</option>
+                        <option value="vi-VN-NamMinhNeural|+12Hz">Nam thanh niên (Năng động)</option>
+                    </optgroup>
+                    <optgroup label="🇺🇸 Tiếng Anh (Mỹ)">
+                        <option value="en-US-AriaNeural|+0Hz">Aria (Nữ - Tự nhiên)</option>
+                        <option value="en-US-GuyNeural|+0Hz">Guy (Nam - Trầm ấm)</option>
+                        <option value="en-US-JennyNeural|+0Hz">Jenny (Nữ - Thân thiện)</option>
+                    </optgroup>
                 </select>
             </div>
             <div>
@@ -122,7 +131,7 @@
                     <option value="-10%">Hơi chậm (-10%)</option>
                     <option value="+0%" selected>Bình thường (0%)</option>
                     <option value="+10%">Hơi nhanh (+10%)</option>
-                    <option value="+25%">Nhanh (+25%)</option>
+                    <option value="+20%">Nhanh (+20%)</option>
                 </select>
             </div>
         </div>
@@ -141,11 +150,20 @@
     </div>
 
     <script>
-        document.getElementById("api-url").innerText = window.location.origin + "/tts?text=Xin+chao&voice=vi-VN-HoaiMyNeural";
+        function updateApiPreview() {
+            const [voice, pitch] = document.getElementById("preset").value.split("|");
+            const rate = document.getElementById("rate").value;
+            document.getElementById("api-url").innerText =
+                `${window.location.origin}/tts?text=Xin+chao&voice=${voice}&rate=${encodeURIComponent(rate)}&pitch=${encodeURIComponent(pitch)}`;
+        }
+
+        document.getElementById("preset").addEventListener("change", updateApiPreview);
+        document.getElementById("rate").addEventListener("change", updateApiPreview);
+        updateApiPreview();
 
         async function generateTTS() {
             const text = document.getElementById("text").value.trim();
-            const voice = document.getElementById("voice").value;
+            const [voice, pitch] = document.getElementById("preset").value.split("|");
             const rate = document.getElementById("rate").value;
             const btn = document.getElementById("btn");
 
@@ -158,7 +176,7 @@
             btn.innerText = "⏳ Đang tạo âm thanh...";
 
             try {
-                const url = `/tts?text=${encodeURIComponent(text)}&voice=${encodeURIComponent(voice)}&rate=${encodeURIComponent(rate)}`;
+                const url = `/tts?text=${encodeURIComponent(text)}&voice=${encodeURIComponent(voice)}&rate=${encodeURIComponent(rate)}&pitch=${encodeURIComponent(pitch)}`;
                 const response = await fetch(url);
                 if (!response.ok) throw new Error("Lỗi kết nối server");
 
