@@ -4,8 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>TTS Studio — Chuyển văn bản thành giọng nói</title>
-  <link rel="icon" type="image/png" sizes="32x32" href="/static/favicon.png">
-  <link rel="apple-touch-icon" href="/static/favicon.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon.png">
+  <link rel="shortcut icon" type="image/png" href="/favicon.png">
+  <link rel="apple-touch-icon" href="/favicon.png">
   <meta name="theme-color" content="#0b1020">
   <style>
     :root {
@@ -28,23 +29,20 @@
     }
     .topbar {
       display: flex; align-items: center; justify-content: space-between; gap: 12px;
-      padding: 14px 24px; border-bottom: 1px solid var(--border);
+      padding: 13px 22px; border-bottom: 1px solid var(--border);
       backdrop-filter: blur(10px); position: sticky; top: 0; z-index: 10;
-      background: rgba(11, 16, 32, 0.82); flex-wrap: wrap;
+      background: rgba(11, 16, 32, 0.85); flex-wrap: wrap;
     }
-    .brand { display: flex; align-items: center; gap: 12px; font-weight: 700; letter-spacing: 0.2px; }
-    .brand img { width: 32px; height: 32px; border-radius: 8px; }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; letter-spacing: 0.2px; }
+    .brand img { width: 30px; height: 30px; border-radius: 8px; }
     .api-box { display: flex; align-items: center; gap: 8px; }
-    .api-label {
-      font-size: 12px; font-weight: 600; color: var(--muted);
-      letter-spacing: 0.4px; white-space: nowrap; margin: 0;
-    }
+    .api-label { font-size: 12px; font-weight: 600; color: var(--muted); margin: 0; }
     .api-group {
       display: flex; align-items: center; background: var(--panel-2);
       border: 1px solid var(--border); border-radius: 10px; padding: 2px 4px; gap: 2px;
     }
     .api-group input {
-      width: 190px; max-width: 34vw; border: 0; background: transparent;
+      width: 185px; max-width: 34vw; border: 0; background: transparent;
       padding: 7px 8px; font-size: 13px; outline: none; color: var(--text);
     }
     .icon-btn {
@@ -53,152 +51,207 @@
     }
     .icon-btn:hover { background: rgba(148, 163, 184, 0.14); color: var(--text); }
     .icon-btn.copied { color: var(--accent); }
-    .container {
-      max-width: 1120px; margin: 24px auto; padding: 0 18px 40px;
-      display: grid; grid-template-columns: 1.6fr 1fr; gap: 20px;
-    }
-    @media (max-width: 900px) { .container { grid-template-columns: 1fr; } }
+
+    .wrap { max-width: 980px; margin: 22px auto; padding: 0 16px 44px; display: flex; flex-direction: column; gap: 18px; }
     .card {
       background: var(--panel); border: 1px solid var(--border);
       border-radius: 16px; padding: 20px;
     }
-    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-    @media (max-width: 600px) { .row { grid-template-columns: 1fr; } }
-    label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 6px; }
+    .row-voice { display: grid; grid-template-columns: 165px 1fr auto; gap: 10px; align-items: end; }
+    .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .row-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+    @media (max-width: 720px) {
+      .row-voice, .row-2, .row-3 { grid-template-columns: 1fr; }
+    }
+    label { display: block; font-size: 12.5px; color: var(--muted); margin-bottom: 6px; }
     input, select, textarea {
       width: 100%; background: var(--panel-2); color: var(--text);
       border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; font-size: 14px;
     }
-    textarea { min-height: 220px; resize: vertical; line-height: 1.55; }
-    .meta { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-top: 8px; }
-    .presets { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 16px; }
+    textarea { min-height: 165px; resize: vertical; line-height: 1.6; }
+    .meta { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-top: 7px; gap: 10px; flex-wrap: wrap; }
+
+    .presets { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 14px; }
     .chip {
       border: 1px solid var(--border); background: var(--panel-2); color: var(--text);
-      padding: 6px 12px; border-radius: 999px; font-size: 12px; cursor: pointer;
+      padding: 6px 13px; border-radius: 999px; font-size: 12.5px; cursor: pointer;
     }
-    .chip.active { border-color: var(--accent); background: rgba(56, 189, 248, 0.16); }
-    .slider-group { margin-top: 14px; }
-    .slider-head { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 4px; }
+    .chip.active { border-color: var(--accent); background: rgba(56, 189, 248, 0.16); color: #fff; }
+
+    .slider-head { display: flex; justify-content: space-between; font-size: 12.5px; margin-bottom: 4px; color: var(--muted); }
+    .slider-head strong { color: var(--text); font-weight: 600; }
     input[type="range"] { padding: 0; accent-color: var(--accent); }
-    .actions { display: flex; gap: 10px; margin-top: 18px; flex-wrap: wrap; }
+
+    .actions { display: flex; gap: 10px; margin-top: 16px; flex-wrap: wrap; align-items: center; }
     button.primary {
       background: linear-gradient(135deg, var(--accent-2), var(--accent));
-      color: #fff; border: 0; border-radius: 10px; padding: 11px 18px; font-weight: 600; cursor: pointer;
+      color: #fff; border: 0; border-radius: 10px; padding: 10px 18px; font-weight: 600; cursor: pointer;
     }
     button.secondary {
       background: var(--panel-2); color: var(--text); border: 1px solid var(--border);
-      border-radius: 10px; padding: 11px 14px; cursor: pointer;
+      border-radius: 10px; padding: 10px 14px; cursor: pointer; font-size: 13px;
     }
-    audio { width: 100%; margin-top: 16px; }
+    button.preview-btn {
+      background: rgba(56, 189, 248, 0.14); color: var(--accent);
+      border: 1px solid rgba(56, 189, 248, 0.35); border-radius: 10px;
+      padding: 10px 14px; font-weight: 600; cursor: pointer; white-space: nowrap;
+    }
+
+    .player-box { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--border); }
+    audio { width: 100%; display: block; }
+    .player-footer {
+      display: flex; justify-content: flex-end; align-items: center; gap: 10px; margin-top: 8px;
+    }
+    .dl-flat {
+      background: transparent; color: var(--accent);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      border-radius: 6px; padding: 4px 10px; font-size: 12px; font-weight: 600;
+      cursor: pointer; text-decoration: none;
+    }
+    .dl-flat:hover:not(:disabled) { background: rgba(56, 189, 248, 0.12); }
+    .dl-flat:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .history-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+    .history-grid {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+      gap: 10px; margin-top: 12px;
+    }
     .history-item {
       padding: 10px 12px; border-radius: 10px; background: var(--panel-2);
-      border: 1px solid var(--border); margin-bottom: 10px; font-size: 13px;
+      border: 1px solid var(--border); font-size: 12.5px; cursor: pointer;
     }
+    .history-item:hover { border-color: rgba(56, 189, 248, 0.45); }
     .history-item small { color: var(--muted); display: block; margin-top: 4px; }
   </style>
 </head>
 <body>
   <header class="topbar">
     <div class="brand">
-      <img src="/static/favicon.png" alt="Logo TTS Studio">
+      <img src="/favicon.png" alt="Logo TTS Studio" onerror="this.src='/static/favicon.png'">
       <span>TTS Studio</span>
     </div>
     <div class="api-box">
       <label class="api-label" for="apiKey">API</label>
       <div class="api-group">
         <input id="apiKey" type="password" placeholder="Nhập X-API-Key" autocomplete="off">
-        <button type="button" class="icon-btn" id="toggleKeyBtn" title="Ẩn / Hiện API Key">Hiện</button>
-        <button type="button" class="icon-btn" id="copyKeyBtn" title="Copy API Key">Copy</button>
-        <button type="button" class="icon-btn" id="clearKeyBtn" title="Xóa API Key">Xóa</button>
+        <button type="button" class="icon-btn" id="toggleKeyBtn">Hiện</button>
+        <button type="button" class="icon-btn" id="copyKeyBtn">Copy</button>
+        <button type="button" class="icon-btn" id="clearKeyBtn">Xóa</button>
       </div>
     </div>
   </header>
 
-  <main class="container">
+  <main class="wrap">
     <section class="card">
-      <div class="row">
+      <div class="row-voice">
         <div>
           <label for="langFilter">Ngôn ngữ</label>
           <select id="langFilter">
-            <option value="">Tất cả ngôn ngữ</option>
             <option value="vi-VN" selected>Tiếng Việt (vi-VN)</option>
+            <option value="">Tất cả ngôn ngữ</option>
             <option value="en-US">Tiếng Anh Mỹ (en-US)</option>
             <option value="ja-JP">Tiếng Nhật (ja-JP)</option>
             <option value="ko-KR">Tiếng Hàn (ko-KR)</option>
           </select>
         </div>
         <div>
-          <label for="voiceSearch">Tìm giọng / Giọng gốc</label>
-          <input id="voiceSearch" list="voiceList" placeholder="VD: HoaiMy, NamMinh, Aria">
-          <datalist id="voiceList">
-            <option value="vi-VN-HoaiMyNeural">
-            <option value="vi-VN-NamMinhNeural">
-            <option value="en-US-AriaNeural">
-            <option value="en-US-AndrewMultilingualNeural">
-            <option value="ja-JP-NanamiNeural">
-            <option value="ko-KR-SunHiNeural">
-          </datalist>
+          <label for="voiceSelect">Giọng đọc</label>
+          <select id="voiceSelect">
+            <option value="vi-VN-HoaiMyNeural" selected>Hoài My (Nữ — vi-VN-HoaiMyNeural)</option>
+            <option value="vi-VN-NamMinhNeural">Nam Minh (Nam — vi-VN-NamMinhNeural)</option>
+            <option value="en-US-AriaNeural">Aria (en-US-AriaNeural)</option>
+            <option value="en-US-AndrewMultilingualNeural">Andrew (en-US-AndrewMultilingualNeural)</option>
+          </select>
         </div>
+        <button type="button" class="preview-btn" id="previewBtn">Nghe thử</button>
       </div>
 
       <div class="presets" id="presetBar"></div>
 
       <label for="text">Nội dung cần đọc</label>
-      <textarea id="text" maxlength="15000" placeholder="Nhập kịch bản, bản tin hoặc đoạn văn cần chuyển thành giọng nói..."></textarea>
+      <textarea id="text" maxlength="15000">Chào bạn, đây là bản thu thử từ TTS Studio.
+Hôm nay chúng ta cùng kiểm tra độ tự nhiên của giọng đọc, nhịp ngắt nghỉ sau dấu phẩy, và cách kết thúc câu sau dấu chấm.
+Nếu cần làm podcast hoặc thuyết minh video, bạn có thể chỉnh tốc độ, cao độ và thời gian nghỉ ngay bên dưới.</textarea>
       <div class="meta">
         <span id="charCount">0 / 15000 ký tự</span>
         <span id="estDuration">~0 giây</span>
       </div>
 
-      <div class="row">
-        <div class="slider-group">
-          <div class="slider-head"><span>Tốc độ (rate)</span><strong id="rateVal">0%</strong></div>
-          <input id="rate" type="range" min="-50" max="100" value="0">
+      <div class="row-2" style="margin-top:12px;">
+        <div>
+          <label for="commaPause">Nghỉ khi gặp dấu phẩy (,)</label>
+          <select id="commaPause">
+            <option value="0">Mặc định</option>
+            <option value="150">Ngắn (~0.15s)</option>
+            <option value="300" selected>Vừa (~0.3s)</option>
+            <option value="500">Dài (~0.5s)</option>
+          </select>
         </div>
-        <div class="slider-group">
-          <div class="slider-head"><span>Cao độ (pitch)</span><strong id="pitchVal">0 Hz</strong></div>
-          <input id="pitch" type="range" min="-50" max="50" value="0">
+        <div>
+          <label for="periodPause">Nghỉ khi gặp dấu chấm (.)</label>
+          <select id="periodPause">
+            <option value="0">Mặc định</option>
+            <option value="350">Ngắn (~0.35s)</option>
+            <option value="650" selected>Vừa (~0.65s)</option>
+            <option value="1000">Dài (~1.0s)</option>
+          </select>
         </div>
       </div>
 
-      <div class="slider-group">
-        <div class="slider-head"><span>Âm lượng (volume)</span><strong id="volumeVal">0%</strong></div>
-        <input id="volume" type="range" min="-50" max="50" value="0">
+      <div class="row-3" style="margin-top:12px;">
+        <div>
+          <div class="slider-head"><span>Tốc độ (rate)</span><strong id="rateVal">0%</strong></div>
+          <input id="rate" type="range" min="-50" max="100" value="0">
+        </div>
+        <div>
+          <div class="slider-head"><span>Cao độ (pitch)</span><strong id="pitchVal">0 Hz</strong></div>
+          <input id="pitch" type="range" min="-50" max="50" value="0">
+        </div>
+        <div>
+          <div class="slider-head"><span>Âm lượng (volume)</span><strong id="volumeVal">0%</strong></div>
+          <input id="volume" type="range" min="-50" max="50" value="0">
+        </div>
       </div>
 
       <div class="actions">
         <button class="primary" id="generateBtn">Tạo giọng nói</button>
-        <button class="secondary" id="downloadBtn" disabled>Tải MP3</button>
         <button class="secondary" id="resetBtn">Đặt lại thông số</button>
+        <span class="meta" style="margin:0 0 0 auto;"><span id="statusText">Sẵn sàng</span></span>
       </div>
 
-      <audio id="player" controls></audio>
-      <div class="meta"><span id="statusText">Sẵn sàng</span></div>
+      <div class="player-box">
+        <audio id="player" controls controlsList="nodownload"></audio>
+        <div class="player-footer">
+          <button type="button" class="dl-flat" id="downloadBtn" disabled>Tải MP3</button>
+        </div>
+      </div>
     </section>
 
-    <aside class="card">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+    <section class="card">
+      <div class="history-head">
         <strong>Lịch sử gần đây</strong>
-        <button class="secondary" id="clearHistoryBtn" style="padding:6px 10px;font-size:12px;">Xóa</button>
+        <div style="display:flex;gap:8px;">
+          <button class="secondary" id="toggleHistoryBtn" style="padding:5px 10px;font-size:12px;">Thu gọn</button>
+          <button class="secondary" id="clearHistoryBtn" style="padding:5px 10px;font-size:12px;">Xóa</button>
+        </div>
       </div>
-      <div id="historyList"></div>
-    </aside>
+      <div class="history-grid" id="historyList"></div>
+    </section>
   </main>
 
   <script>
     const PRESETS = [
-      { id: "vi_hoaimy_chuan", label: "Hoài My Chuẩn", voice: "vi-VN-HoaiMyNeural", rate: 0, pitch: 0, volume: 0 },
-      { id: "vi_hoaimy_ke_chuyen", label: "Kể chuyện", voice: "vi-VN-HoaiMyNeural", rate: -6, pitch: 3, volume: 0 },
-      { id: "vi_namminh_ban_tin", label: "Bản tin", voice: "vi-VN-NamMinhNeural", rate: 8, pitch: -3, volume: 0 },
-      { id: "vi_namminh_tram_am", label: "Trầm ấm", voice: "vi-VN-NamMinhNeural", rate: -4, pitch: -10, volume: 0 },
-      { id: "en_aria_tu_nhien", label: "EN Aria", voice: "en-US-AriaNeural", rate: 0, pitch: 0, volume: 0 },
-      { id: "en_andrew_podcast", label: "EN Podcast", voice: "en-US-AndrewMultilingualNeural", rate: 0, pitch: -2, volume: 0 },
+      { id: "normal", label: "Bình thường", voice: "vi-VN-HoaiMyNeural", rate: 0, pitch: 0, volume: 0, comma: 300, period: 650 },
+      { id: "story", label: "Kể chuyện", voice: "vi-VN-HoaiMyNeural", rate: -6, pitch: 3, volume: 0, comma: 450, period: 900 },
+      { id: "narration", label: "Thuyết minh", voice: "vi-VN-NamMinhNeural", rate: -2, pitch: -4, volume: 5, comma: 350, period: 750 },
+      { id: "news", label: "Bản tin", voice: "vi-VN-NamMinhNeural", rate: 8, pitch: -2, volume: 0, comma: 200, period: 500 },
     ];
 
     const $ = (id) => document.getElementById(id);
-    let activePreset = null;
+    let activePreset = "normal";
     let lastBlobUrl = null;
     let allVoices = [];
+    const previewCache = new Map();
 
     const apiKeyInput = $("apiKey");
     const toggleKeyBtn = $("toggleKeyBtn");
@@ -206,46 +259,44 @@
     const clearKeyBtn = $("clearKeyBtn");
 
     apiKeyInput.value = localStorage.getItem("tts_api_key") || "";
-    apiKeyInput.addEventListener("input", () => {
-      localStorage.setItem("tts_api_key", apiKeyInput.value.trim());
-    });
+    apiKeyInput.addEventListener("input", () => localStorage.setItem("tts_api_key", apiKeyInput.value.trim()));
 
     toggleKeyBtn.addEventListener("click", () => {
-      const isHidden = apiKeyInput.type === "password";
-      apiKeyInput.type = isHidden ? "text" : "password";
-      toggleKeyBtn.textContent = isHidden ? "Ẩn" : "Hiện";
+      const hidden = apiKeyInput.type === "password";
+      apiKeyInput.type = hidden ? "text" : "password";
+      toggleKeyBtn.textContent = hidden ? "Ẩn" : "Hiện";
     });
 
     copyKeyBtn.addEventListener("click", async () => {
       const val = apiKeyInput.value.trim();
-      if (!val) {
-        $("statusText").textContent = "Chưa có API Key để copy.";
-        return;
-      }
+      if (!val) return ($("statusText").textContent = "Chưa có API Key để copy.");
       try {
         await navigator.clipboard.writeText(val);
       } catch {
-        const prevType = apiKeyInput.type;
-        apiKeyInput.type = "text";
-        apiKeyInput.select();
+        const prev = apiKeyInput.type;
+        apiKeyInput.type = "text"; apiKeyInput.select();
         document.execCommand("copy");
-        apiKeyInput.type = prevType;
+        apiKeyInput.type = prev;
       }
-      copyKeyBtn.textContent = "Đã copy";
-      copyKeyBtn.classList.add("copied");
-      setTimeout(() => {
-        copyKeyBtn.textContent = "Copy";
-        copyKeyBtn.classList.remove("copied");
-      }, 1500);
+      copyKeyBtn.textContent = "Đã copy"; copyKeyBtn.classList.add("copied");
+      setTimeout(() => { copyKeyBtn.textContent = "Copy"; copyKeyBtn.classList.remove("copied"); }, 1500);
     });
 
     clearKeyBtn.addEventListener("click", () => {
-      apiKeyInput.value = "";
-      localStorage.removeItem("tts_api_key");
-      apiKeyInput.type = "password";
-      toggleKeyBtn.textContent = "Hiện";
+      apiKeyInput.value = ""; localStorage.removeItem("tts_api_key");
+      apiKeyInput.type = "password"; toggleKeyBtn.textContent = "Hiện";
       $("statusText").textContent = "Đã xóa API Key khỏi trình duyệt.";
     });
+
+    const applyPauseFormatting = (rawText) => {
+      const commaMs = Number($("commaPause").value) || 0;
+      const periodMs = Number($("periodPause").value) || 0;
+      let out = rawText.trim();
+      if (commaMs >= 300) out = out.replace(/,\s*/g, ", ");
+      if (periodMs >= 650) out = out.replace(/\.\s*/g, ".\n");
+      if (periodMs >= 1000) out = out.replace(/\.\n/g, ".\n\n");
+      return out;
+    };
 
     const syncSliders = () => {
       $("rateVal").textContent = `${$("rate").value}%`;
@@ -253,20 +304,27 @@
       $("volumeVal").textContent = `${$("volume").value}%`;
       const len = $("text").value.length;
       const rateFactor = 1 + Number($("rate").value) / 100;
-      const sec = Math.round((len / 14) / Math.max(0.4, rateFactor));
+      const pauseExtra = ((Number($("commaPause").value) + Number($("periodPause").value)) / 1000) * 2;
+      const sec = Math.max(0, Math.round((len / 14) / Math.max(0.4, rateFactor) + (len ? pauseExtra : 0)));
       $("charCount").textContent = `${len} / 15000 ký tự`;
       $("estDuration").textContent = `~${sec} giây`;
     };
-    ["rate", "pitch", "volume", "text"].forEach((id) => $(id).addEventListener("input", syncSliders));
+    ["rate", "pitch", "volume", "text", "commaPause", "periodPause"].forEach((id) => $(id).addEventListener("input", syncSliders));
 
-    const renderDatalist = () => {
+    const renderVoiceOptions = () => {
       const locale = $("langFilter").value.toLowerCase();
-      const filtered = locale
+      const select = $("voiceSelect");
+      const current = select.value || "vi-VN-HoaiMyNeural";
+      const list = locale
         ? allVoices.filter((v) => String(v.Locale || "").toLowerCase().startsWith(locale))
         : allVoices;
-      const list = $("voiceList");
-      if (!filtered.length) return;
-      list.innerHTML = filtered.slice(0, 120).map((v) => `<option value="${v.ShortName}">`).join("");
+      if (!list.length) return;
+      select.innerHTML = list.map((v) => {
+        const name = v.ShortName;
+        const label = `${v.FriendlyName || name} (${v.Gender || ""})`;
+        return `<option value="${name}">${label}</option>`;
+      }).join("");
+      select.value = list.some((v) => v.ShortName === current) ? current : list[0].ShortName;
     };
 
     const loadVoices = async () => {
@@ -275,12 +333,10 @@
         if (!res.ok) return;
         const data = await res.json();
         allVoices = Array.isArray(data.voices) ? data.voices : [];
-        renderDatalist();
-      } catch {
-        // Giữ nguyên datalist mặc định nếu chưa tải được /voices
-      }
+        renderVoiceOptions();
+      } catch {}
     };
-    $("langFilter").addEventListener("change", renderDatalist);
+    $("langFilter").addEventListener("change", renderVoiceOptions);
 
     const renderPresets = () => {
       const bar = $("presetBar");
@@ -292,12 +348,15 @@
         btn.textContent = p.label;
         btn.onclick = () => {
           activePreset = p.id;
-          $("voiceSearch").value = p.voice;
-          $("rate").value = p.rate;
-          $("pitch").value = p.pitch;
-          $("volume").value = p.volume;
-          syncSliders();
-          renderPresets();
+          const locale = p.voice.slice(0, 5);
+          if ($("langFilter").value && $("langFilter").value !== locale) {
+            $("langFilter").value = "";
+            renderVoiceOptions();
+          }
+          $("voiceSelect").value = p.voice;
+          $("rate").value = p.rate; $("pitch").value = p.pitch; $("volume").value = p.volume;
+          $("commaPause").value = String(p.comma); $("periodPause").value = String(p.period);
+          syncSliders(); renderPresets();
         };
         bar.appendChild(btn);
       });
@@ -308,70 +367,106 @@
 
     const renderHistory = () => {
       const items = JSON.parse(localStorage.getItem("tts_history") || "[]");
-      $("historyList").innerHTML = items.length ? items.map((it) => `
-        <div class="history-item">
-          <div>${escapeHtml(it.text.slice(0, 120))}</div>
-          <small>${escapeHtml(it.voice)} · rate ${it.rate} · pitch ${it.pitch}</small>
+      $("historyList").innerHTML = items.length ? items.map((it, i) => `
+        <div class="history-item" data-idx="${i}">
+          <div>${escapeHtml(it.text.slice(0, 90))}</div>
+          <small>${escapeHtml(it.voice)} · ${it.rate}% · ${it.pitch}Hz</small>
         </div>
       `).join("") : '<small style="color:var(--muted)">Chưa có bản ghi nào.</small>';
+
+      document.querySelectorAll(".history-item").forEach((el) => {
+        el.onclick = () => {
+          const item = items[Number(el.dataset.idx)];
+          if (!item) return;
+          $("text").value = item.text;
+          $("voiceSelect").value = item.voice;
+          $("rate").value = item.rate ?? 0;
+          $("pitch").value = item.pitch ?? 0;
+          syncSliders();
+        };
+      });
     };
 
+    $("toggleHistoryBtn").onclick = () => {
+      const grid = $("historyList");
+      const hidden = grid.style.display === "none";
+      grid.style.display = hidden ? "grid" : "none";
+      $("toggleHistoryBtn").textContent = hidden ? "Thu gọn" : "Mở rộng";
+    };
+
+    $("clearHistoryBtn").onclick = () => { localStorage.removeItem("tts_history"); renderHistory(); };
+
     $("resetBtn").onclick = () => {
-      activePreset = null;
+      activePreset = "normal";
       $("rate").value = 0; $("pitch").value = 0; $("volume").value = 0;
+      $("commaPause").value = "300"; $("periodPause").value = "650";
       syncSliders(); renderPresets();
     };
 
-    $("clearHistoryBtn").onclick = () => {
-      localStorage.removeItem("tts_history");
-      renderHistory();
-    };
-
-    $("generateBtn").onclick = async () => {
-      const text = $("text").value.trim();
-      if (!text) return ($("statusText").textContent = "Vui lòng nhập nội dung.");
+    const requestTTS = async (textToRead, { isPreview = false } = {}) => {
       const payload = {
-        text,
+        text: applyPauseFormatting(textToRead),
         preset: activePreset,
-        voice: $("voiceSearch").value.trim() || "vi-VN-HoaiMyNeural",
+        voice: $("voiceSelect").value || "vi-VN-HoaiMyNeural",
         rate: Number($("rate").value),
         pitch: Number($("pitch").value),
         volume: Number($("volume").value),
       };
+      const cacheKey = JSON.stringify(payload);
+      if (isPreview && previewCache.has(cacheKey)) {
+        $("player").src = previewCache.get(cacheKey);
+        $("player").play().catch(() => {});
+        $("statusText").textContent = "Đang phát bản nghe thử (cache).";
+        return;
+      }
+
       $("generateBtn").disabled = true;
-      $("statusText").textContent = "Đang tổng hợp âm thanh...";
+      $("previewBtn").disabled = true;
+      $("statusText").textContent = isPreview ? "Đang tạo bản nghe thử..." : "Đang tổng hợp âm thanh...";
       try {
         const res = await fetch("/tts", {
           method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "X-API-Key": apiKeyInput.value.trim(),
-          },
+          headers: { "Content-Type": "application/json", "X-API-Key": apiKeyInput.value.trim() },
           body: JSON.stringify(payload),
         });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const blob = await res.blob();
-        if (lastBlobUrl) URL.revokeObjectURL(lastBlobUrl);
-        lastBlobUrl = URL.createObjectURL(blob);
-        $("player").src = lastBlobUrl;
+        const url = URL.createObjectURL(blob);
+        if (isPreview) {
+          previewCache.set(cacheKey, url);
+        } else {
+          if (lastBlobUrl) URL.revokeObjectURL(lastBlobUrl);
+          lastBlobUrl = url;
+          $("downloadBtn").disabled = false;
+          $("downloadBtn").onclick = () => {
+            const a = document.createElement("a");
+            a.href = lastBlobUrl; a.download = "tts_output.mp3"; a.click();
+          };
+          const items = JSON.parse(localStorage.getItem("tts_history") || "[]");
+          items.unshift({ text: textToRead, voice: payload.voice, rate: payload.rate, pitch: payload.pitch });
+          localStorage.setItem("tts_history", JSON.stringify(items.slice(0, 12)));
+          renderHistory();
+        }
+        $("player").src = url;
         $("player").play().catch(() => {});
-        $("downloadBtn").disabled = false;
-        $("downloadBtn").onclick = () => {
-          const a = document.createElement("a");
-          a.href = lastBlobUrl;
-          a.download = "tts_output.mp3";
-          a.click();
-        };
-        const items = JSON.parse(localStorage.getItem("tts_history") || "[]");
-        items.unshift({ text, voice: payload.voice, rate: payload.rate, pitch: payload.pitch });
-        localStorage.setItem("tts_history", JSON.stringify(items.slice(0, 15)));
-        renderHistory();
         $("statusText").textContent = "Hoàn tất.";
       } catch (err) {
         $("statusText").textContent = `Lỗi: ${err.message}`;
       } finally {
         $("generateBtn").disabled = false;
+        $("previewBtn").disabled = false;
       }
+    };
+
+    $("previewBtn").onclick = () => {
+      const sample = $("text").value.trim().split(/[.!?\n]+/)[0] || "Giọng đọc bạn đang nghe sau khi chuyển đổi sẽ trông như thế này.";
+      requestTTS(sample.slice(0, 180), { isPreview: true });
+    };
+
+    $("generateBtn").onclick = () => {
+      const text = $("text").value.trim();
+      if (!text) return ($("statusText").textContent = "Vui lòng nhập nội dung.");
+      requestTTS(text, { isPreview: false });
     };
 
     renderPresets();
