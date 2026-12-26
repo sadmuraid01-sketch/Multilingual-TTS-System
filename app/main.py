@@ -3,19 +3,21 @@ import hashlib
 import hmac
 import os
 import re
+import shutil
 import tempfile
 import time
+import uuid
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Optional, Union
 
 import edge_tts
-from fastapi import BackgroundTasks, FastAPI, Header, HTTPException, Query
+from fastapi import BackgroundTasks, FastAPI, Header, HTTPException, Query, Request
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, field_validator
 
-app = FastAPI(title="Multilingual TTS API", version="2.1.0")
+app = FastAPI(title="Multilingual TTS API", version="2.2.0")
 
 API_KEY = os.getenv("TTS_API_KEY", "").strip()
 TMP_DIR = Path(tempfile.gettempdir()) / "tts_studio_cache"
@@ -24,7 +26,9 @@ STATIC_DIR = Path(__file__).parent / "static"
 
 _VOICES_CACHE: dict[str, Any] = {"expires_at": 0.0, "data": None}
 _VOICES_TTL_SECONDS = 3600.0
-_SYNTH_SEMAPHORE = asyncio.Semaphore(3)
+_SYNTH_SEMAPHORE = asyncio.Semaphore(1)
+_MAX_CHUNK_CHARS = 2400
+_MAX_CACHE_FILES = 120
 
 
 def fmt_pct(value: int) -> str:
@@ -70,8 +74,8 @@ VOICE_PRESETS: dict[str, VoicePreset] = {
     "story": VoicePreset("Kể chuyện", "vi-VN-HoaiMyNeural", -6, 3, 0, 450, 900),
     "narration": VoicePreset("Thuyết minh", "vi-VN-NamMinhNeural", -2, -4, 5, 350, 750),
     "news": VoicePreset("Bản tin", "vi-VN-NamMinhNeural", 8, -2, 0, 200, 500),
-    "en_aria_tu_nhien": VoicePreset("EN Aria", "en-US-AriaNeural", 0, 0, 0, 250, 550),
-    "en_andrew_podcast": VoicePreset("EN Podcast", "en-US-AndrewMultilingualNeural", 0, -2, 0, 300, 650),
+    "en_aria": VoicePreset("EN Aria", "en-US-AriaNeural", 0, 0, 0, 250, 550),
+    "en_andrew": VoicePreset("EN Podcast", "en-US-AndrewMultilingualNeural", 0, -2, 0, 300, 650),
 }
 
 
@@ -150,19 +154,83 @@ def resolve_params(
     return paused_text, edge_kwargs
 
 
-def cleanup_old_temp_files(max_age_seconds: int = 3600) -> None:
+def split_text_chunks(text: str, max_chars: int = _MAX_CHUNK_CHARS) -> list[str]:
+    text = text.strip()
+    if len(text) <= max_chars:
+        return [text]
+
+    parts = re.split(r"(?<=[.!?\n])\s+", text)
+    chunks: list[str] = []
+    current = ""
+    for part in parts:
+        part = part.strip()
+        if not part:
+            continue
+        if len(part) > max_chars:
+            if current:
+                chunks.append(current)
+                current = ""
+            for i in range(0, len(part), max_chars):
+                chunks.append(part[i : i + max_chars])
+            continue
+        candidate = f"{current} {part}".strip() if current else part
+        if len(candidate) <= max_chars:
+            current = candidate
+        else:
+            if current:
+                chunks.append(current)
+            current = part
+    if current:
+        chunks.append(current)
+    return chunks or [text]
+
+
+def cleanup_temp_files(max_age_seconds: int = 3600) -> None:
     now = time.time()
-    for file_path in TMP_DIR.glob("tts_*.mp3"):
+    files = list(TMP_DIR.glob("tts_*.mp3"))
+    for file_path in files:
         try:
             if now - file_path.stat().st_mtime > max_age_seconds:
                 file_path.unlink(missing_ok=True)
         except OSError:
             pass
 
+    remaining = sorted(TMP_DIR.glob("tts_*.mp3"), key=lambda p: p.stat().st_mtime if p.exists() else 0)
+    if len(remaining) > _MAX_CACHE_FILES:
+        for old_file in remaining[: len(remaining) - _MAX_CACHE_FILES]:
+            old_file.unlink(missing_ok=True)
+
+
+async def _synth_single_chunk(text: str, edge_kwargs: dict[str, str], target_path: Path) -> None:
+    delays = (0.6, 1.6, 3.2)
+    last_exc: Optional[Exception] = None
+    for attempt in range(len(delays) + 1):
+        tmp_write = TMP_DIR / f"tmp_{target_path.stem}_{os.getpid()}_{attempt}.mp3"
+        try:
+            communicate = edge_tts.Communicate(
+                text,
+                voice=edge_kwargs["voice"],
+                rate=edge_kwargs["rate"],
+                pitch=edge_kwargs["pitch"],
+                volume=edge_kwargs["volume"],
+            )
+            await asyncio.wait_for(communicate.save(str(tmp_write)), timeout=45.0)
+            if not tmp_write.exists() or tmp_write.stat().st_size == 0:
+                raise RuntimeError("File MP3 rỗng từ Edge TTS")
+            os.replace(tmp_write, target_path)
+            return
+        except Exception as exc:
+            last_exc = exc
+            tmp_write.unlink(missing_ok=True)
+            if attempt < len(delays):
+                await asyncio.sleep(delays[attempt])
+    raise HTTPException(status_code=503, detail=f"Edge TTS tạm bận sau khi thử lại: {last_exc}")
+
 
 async def synthesize_to_file(text: str, edge_kwargs: dict[str, str]) -> Path:
+    chunks = split_text_chunks(text)
     digest = hashlib.sha256(
-        f"{edge_kwargs['voice']}|{edge_kwargs['rate']}|{edge_kwargs['pitch']}|{edge_kwargs['volume']}|{text}".encode("utf-8")
+        f"{edge_kwargs['voice']}|{edge_kwargs['rate']}|{edge_kwargs['pitch']}|{edge_kwargs['volume']}|{'||'.join(chunks)}".encode("utf-8")
     ).hexdigest()[:20]
     out_path = TMP_DIR / f"tts_{digest}.mp3"
 
@@ -172,22 +240,38 @@ async def synthesize_to_file(text: str, edge_kwargs: dict[str, str]) -> Path:
     async with _SYNTH_SEMAPHORE:
         if out_path.exists() and out_path.stat().st_size > 0:
             return out_path
-        tmp_write = TMP_DIR / f"tmp_{digest}_{os.getpid()}.mp3"
+
+        if len(chunks) == 1:
+            await _synth_single_chunk(chunks[0], edge_kwargs, out_path)
+            return out_path
+
+        part_paths: list[Path] = []
+        merged_tmp = TMP_DIR / f"merged_{digest}_{os.getpid()}.mp3"
         try:
-            communicate = edge_tts.Communicate(
-                text,
-                voice=edge_kwargs["voice"],
-                rate=edge_kwargs["rate"],
-                pitch=edge_kwargs["pitch"],
-                volume=edge_kwargs["volume"],
-            )
-            await communicate.save(str(tmp_write))
-            os.replace(tmp_write, out_path)
-        except Exception as exc:
-            tmp_write.unlink(missing_ok=True)
-            raise HTTPException(status_code=503, detail=f"Lỗi tổng hợp Edge TTS: {exc}") from exc
+            for idx, chunk in enumerate(chunks):
+                part_file = TMP_DIR / f"part_{digest}_{idx}_{os.getpid()}.mp3"
+                await _synth_single_chunk(chunk, edge_kwargs, part_file)
+                part_paths.append(part_file)
+
+            with open(merged_tmp, "wb") as dst:
+                for part_file in part_paths:
+                    with open(part_file, "rb") as src:
+                        shutil.copyfileobj(src, dst)
+            os.replace(merged_tmp, out_path)
+        finally:
+            merged_tmp.unlink(missing_ok=True)
+            for part_file in part_paths:
+                part_file.unlink(missing_ok=True)
 
     return out_path
+
+
+@app.middleware("http")
+async def add_request_id(request: Request, call_next):
+    req_id = request.headers.get("X-Request-Id") or uuid.uuid4().hex[:12]
+    response = await call_next(request)
+    response.headers["X-Request-Id"] = req_id
+    return response
 
 
 @app.get("/health")
@@ -195,12 +279,32 @@ async def health() -> dict[str, str]:
     return {"status": "ok"}
 
 
+@app.get("/meta")
+async def meta() -> dict[str, Any]:
+    return {
+        "max_chars": 15000,
+        "chunk_chars": _MAX_CHUNK_CHARS,
+        "presets": {
+            k: {
+                "label": p.label,
+                "voice": p.voice,
+                "rate": p.rate,
+                "pitch": p.pitch,
+                "volume": p.volume,
+                "comma_ms": p.comma_ms,
+                "period_ms": p.period_ms,
+            }
+            for k, p in VOICE_PRESETS.items()
+        },
+    }
+
+
 @app.get("/favicon.png")
 @app.get("/favicon.ico")
 async def favicon():
     icon_path = STATIC_DIR / "favicon.png"
     if icon_path.exists():
-        return FileResponse(icon_path, media_type="image/png")
+        return FileResponse(icon_path, media_type="image/png", headers={"Cache-Control": "public, max-age=3600"})
     raise HTTPException(status_code=404, detail="Favicon not found")
 
 
@@ -211,9 +315,13 @@ async def list_voices(locale: Optional[str] = Query(default=None)) -> dict[str, 
         try:
             voices = await edge_tts.list_voices()
         except Exception as exc:
-            raise HTTPException(status_code=503, detail=f"Không tải được danh sách giọng: {exc}") from exc
-        _VOICES_CACHE["data"] = voices
-        _VOICES_CACHE["expires_at"] = now + _VOICES_TTL_SECONDS
+            if _VOICES_CACHE["data"] is not None:
+                voices = _VOICES_CACHE["data"]
+            else:
+                raise HTTPException(status_code=503, detail=f"Không tải được danh sách giọng: {exc}") from exc
+        else:
+            _VOICES_CACHE["data"] = voices
+            _VOICES_CACHE["expires_at"] = now + _VOICES_TTL_SECONDS
 
     voices = _VOICES_CACHE["data"] or []
     if locale:
@@ -254,7 +362,7 @@ async def tts_post(
         period_ms=req.period_ms,
     )
     out_path = await synthesize_to_file(clean_text, edge_kwargs)
-    background_tasks.add_task(cleanup_old_temp_files)
+    background_tasks.add_task(cleanup_temp_files)
     return FileResponse(out_path, media_type="audio/mpeg", filename="tts_output.mp3")
 
 
@@ -291,7 +399,7 @@ async def tts_get(
         period_ms=period_ms,
     )
     out_path = await synthesize_to_file(clean_text, edge_kwargs)
-    background_tasks.add_task(cleanup_old_temp_files)
+    background_tasks.add_task(cleanup_temp_files)
     return FileResponse(out_path, media_type="audio/mpeg", filename="tts_output.mp3")
 
 
