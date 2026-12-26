@@ -15,7 +15,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, field_validator
 
-app = FastAPI(title="Multilingual TTS API", version="2.0.0")
+app = FastAPI(title="Multilingual TTS API", version="2.1.0")
 
 API_KEY = os.getenv("TTS_API_KEY", "").strip()
 TMP_DIR = Path(tempfile.gettempdir()) / "tts_studio_cache"
@@ -61,15 +61,17 @@ class VoicePreset:
     rate: int = 0
     pitch: int = 0
     volume: int = 0
+    comma_ms: int = 300
+    period_ms: int = 650
 
 
 VOICE_PRESETS: dict[str, VoicePreset] = {
-    "vi_hoaimy_chuan": VoicePreset("Hoài My Chuẩn", "vi-VN-HoaiMyNeural"),
-    "vi_hoaimy_ke_chuyen": VoicePreset("Kể chuyện", "vi-VN-HoaiMyNeural", rate=-6, pitch=3),
-    "vi_namminh_ban_tin": VoicePreset("Bản tin", "vi-VN-NamMinhNeural", rate=8, pitch=-3),
-    "vi_namminh_tram_am": VoicePreset("Trầm ấm", "vi-VN-NamMinhNeural", rate=-4, pitch=-10),
-    "en_aria_tu_nhien": VoicePreset("EN Aria", "en-US-AriaNeural"),
-    "en_andrew_podcast": VoicePreset("EN Podcast", "en-US-AndrewMultilingualNeural", pitch=-2),
+    "normal": VoicePreset("Bình thường", "vi-VN-HoaiMyNeural", 0, 0, 0, 300, 650),
+    "story": VoicePreset("Kể chuyện", "vi-VN-HoaiMyNeural", -6, 3, 0, 450, 900),
+    "narration": VoicePreset("Thuyết minh", "vi-VN-NamMinhNeural", -2, -4, 5, 350, 750),
+    "news": VoicePreset("Bản tin", "vi-VN-NamMinhNeural", 8, -2, 0, 200, 500),
+    "en_aria_tu_nhien": VoicePreset("EN Aria", "en-US-AriaNeural", 0, 0, 0, 250, 550),
+    "en_andrew_podcast": VoicePreset("EN Podcast", "en-US-AndrewMultilingualNeural", 0, -2, 0, 300, 650),
 }
 
 
@@ -80,6 +82,8 @@ class TTSRequest(BaseModel):
     rate: Union[int, float, str] = 0
     pitch: Union[int, float, str] = 0
     volume: Union[int, float, str] = 0
+    comma_ms: int = Field(default=300, ge=0, le=1500)
+    period_ms: int = Field(default=650, ge=0, le=2500)
 
     @field_validator("rate")
     @classmethod
@@ -103,6 +107,17 @@ def verify_api_key(header_key: Optional[str], query_key: Optional[str]) -> None:
         raise HTTPException(status_code=401, detail="API Key không hợp lệ")
 
 
+def apply_pauses(text: str, comma_ms: int, period_ms: int) -> str:
+    out = text.strip()
+    if comma_ms >= 450:
+        out = re.sub(r",\s*", ",\n", out)
+    if period_ms >= 900:
+        out = re.sub(r"\.\s*", ".\n\n", out)
+    elif period_ms >= 650:
+        out = re.sub(r"\.\s*", ".\n", out)
+    return out
+
+
 def resolve_params(
     *,
     text: str,
@@ -111,7 +126,9 @@ def resolve_params(
     rate: int,
     pitch: int,
     volume: int,
-) -> tuple[str, int, int, int, dict[str, str]]:
+    comma_ms: int = 300,
+    period_ms: int = 650,
+) -> tuple[str, dict[str, str]]:
     clean_text = text.strip()
     if not clean_text:
         raise HTTPException(status_code=422, detail="Nội dung văn bản không được để trống")
@@ -119,20 +136,18 @@ def resolve_params(
     preset_cfg = VOICE_PRESETS.get(preset or "")
     final_voice = (voice or "").strip() or (preset_cfg.voice if preset_cfg else "vi-VN-HoaiMyNeural")
 
-    if preset_cfg and voice == "vi-VN-HoaiMyNeural" and preset:
-        final_voice = preset_cfg.voice
-
     final_rate = preset_cfg.rate if (preset_cfg and rate == 0) else rate
     final_pitch = preset_cfg.pitch if (preset_cfg and pitch == 0) else pitch
     final_volume = preset_cfg.volume if (preset_cfg and volume == 0) else volume
 
+    paused_text = apply_pauses(clean_text, comma_ms, period_ms)
     edge_kwargs = {
         "voice": final_voice,
         "rate": fmt_pct(final_rate),
         "pitch": fmt_hz(final_pitch),
         "volume": fmt_pct(final_volume),
     }
-    return clean_text, final_rate, final_pitch, final_volume, edge_kwargs
+    return paused_text, edge_kwargs
 
 
 def cleanup_old_temp_files(max_age_seconds: int = 3600) -> None:
@@ -180,6 +195,15 @@ async def health() -> dict[str, str]:
     return {"status": "ok"}
 
 
+@app.get("/favicon.png")
+@app.get("/favicon.ico")
+async def favicon():
+    icon_path = STATIC_DIR / "favicon.png"
+    if icon_path.exists():
+        return FileResponse(icon_path, media_type="image/png")
+    raise HTTPException(status_code=404, detail="Favicon not found")
+
+
 @app.get("/voices")
 async def list_voices(locale: Optional[str] = Query(default=None)) -> dict[str, Any]:
     now = time.time()
@@ -203,6 +227,8 @@ async def list_voices(locale: Optional[str] = Query(default=None)) -> dict[str, 
             "rate": p.rate,
             "pitch": p.pitch,
             "volume": p.volume,
+            "comma_ms": p.comma_ms,
+            "period_ms": p.period_ms,
         }
         for key, p in VOICE_PRESETS.items()
     }
@@ -217,13 +243,15 @@ async def tts_post(
     api_key: Optional[str] = Query(default=None),
 ) -> FileResponse:
     verify_api_key(x_api_key, api_key)
-    clean_text, _, _, _, edge_kwargs = resolve_params(
+    clean_text, edge_kwargs = resolve_params(
         text=req.text,
         preset=req.preset,
         voice=req.voice,
         rate=req.rate,
         pitch=req.pitch,
         volume=req.volume,
+        comma_ms=req.comma_ms,
+        period_ms=req.period_ms,
     )
     out_path = await synthesize_to_file(clean_text, edge_kwargs)
     background_tasks.add_task(cleanup_old_temp_files)
@@ -239,6 +267,8 @@ async def tts_get(
     rate: Union[int, str] = Query(default=0),
     pitch: Union[int, str] = Query(default=0),
     volume: Union[int, str] = Query(default=0),
+    comma_ms: int = Query(default=300, ge=0, le=1500),
+    period_ms: int = Query(default=650, ge=0, le=2500),
     x_api_key: Optional[str] = Header(default=None, alias="X-API-Key"),
     api_key: Optional[str] = Query(default=None),
 ) -> FileResponse:
@@ -250,13 +280,15 @@ async def tts_get(
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
-    clean_text, _, _, _, edge_kwargs = resolve_params(
+    clean_text, edge_kwargs = resolve_params(
         text=text,
         preset=preset,
         voice=voice,
         rate=r_int,
         pitch=p_int,
         volume=v_int,
+        comma_ms=comma_ms,
+        period_ms=period_ms,
     )
     out_path = await synthesize_to_file(clean_text, edge_kwargs)
     background_tasks.add_task(cleanup_old_temp_files)
