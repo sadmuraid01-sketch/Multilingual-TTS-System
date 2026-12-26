@@ -14,7 +14,7 @@
       --bg: #0b1020; --panel: #121a30; --panel-2: #182340;
       --text: #e6ecf8; --muted: #94a3b8; --accent: #38bdf8;
       --accent-2: #6366f1; --border: rgba(148, 163, 184, 0.18);
-      --ok: #22c55e;
+      --ok: #22c55e; --warn: #f59e0b;
     }
     * { box-sizing: border-box; }
     body {
@@ -44,7 +44,7 @@
 
     .wrap { max-width: 1000px; margin: 20px auto; padding: 0 16px 48px; display: flex; flex-direction: column; gap: 16px; }
     .card { background: var(--panel); border: 1px solid var(--border); border-radius: 16px; padding: 20px; }
-    .row-voice { display: grid; grid-template-columns: 165px 1fr auto; gap: 10px; align-items: end; }
+    .row-voice { display: grid; grid-template-columns: 175px 1fr auto; gap: 10px; align-items: end; }
     .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
     .row-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
     @media (max-width: 720px) { .row-voice, .row-2, .row-3 { grid-template-columns: 1fr; } }
@@ -54,7 +54,7 @@
       width: 100%; background: var(--panel-2); color: var(--text);
       border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; font-size: 14px;
     }
-    textarea { min-height: 170px; resize: vertical; line-height: 1.6; }
+    textarea { min-height: 175px; resize: vertical; line-height: 1.6; }
     .text-tools { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }
     .mini-actions { display: flex; gap: 6px; flex-wrap: wrap; }
     .mini-btn {
@@ -89,6 +89,7 @@
       border: 1px solid rgba(56, 189, 248, 0.35); border-radius: 10px;
       padding: 10px 14px; font-weight: 600; cursor: pointer; white-space: nowrap;
     }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
 
     .player-box { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--border); }
     audio { width: 100%; display: block; }
@@ -98,17 +99,16 @@
       border-radius: 6px; padding: 4px 10px; font-size: 12px; font-weight: 600; cursor: pointer;
     }
     .dl-flat:hover:not(:disabled) { background: rgba(56, 189, 248, 0.12); }
-    .dl-flat:disabled { opacity: 0.45; cursor: not-allowed; }
 
-    .history-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+    .history-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
     .history-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; margin-top: 12px; }
     .history-item {
       padding: 10px 12px; border-radius: 10px; background: var(--panel-2);
       border: 1px solid var(--border); font-size: 12.5px; cursor: pointer;
     }
+    .history-item:hover { border-color: rgba(56, 189, 248, 0.45); }
     .history-item small { color: var(--muted); display: block; margin-top: 4px; }
 
-    /* Modal API */
     .modal-backdrop {
       position: fixed; inset: 0; background: rgba(2, 6, 23, 0.72);
       display: none; align-items: center; justify-content: center; z-index: 50; padding: 16px;
@@ -152,20 +152,21 @@
         <div>
           <label for="langFilter">Ngôn ngữ</label>
           <select id="langFilter">
-            <option value="vi-VN" selected>Tiếng Việt (vi-VN)</option>
+            <option value="vi-VN" selected>Tiếng Việt (VN)</option>
             <option value="">Tất cả ngôn ngữ</option>
-            <option value="en-US">Tiếng Anh Mỹ (en-US)</option>
-            <option value="ja-JP">Tiếng Nhật (ja-JP)</option>
-            <option value="ko-KR">Tiếng Hàn (ko-KR)</option>
+            <option value="en-US">Tiếng Anh (US)</option>
+            <option value="en-GB">Tiếng Anh (GB)</option>
+            <option value="ja-JP">Tiếng Nhật (JP)</option>
+            <option value="ko-KR">Tiếng Hàn (KR)</option>
           </select>
         </div>
         <div>
           <label for="voiceSelect">Giọng đọc</label>
           <select id="voiceSelect">
-            <option value="vi-VN-HoaiMyNeural" selected>Hoài My (Nữ — vi-VN-HoaiMyNeural)</option>
-            <option value="vi-VN-NamMinhNeural">Nam Minh (Nam — vi-VN-NamMinhNeural)</option>
-            <option value="en-US-AriaNeural">Aria (en-US-AriaNeural)</option>
-            <option value="en-US-AndrewMultilingualNeural">Andrew (en-US-AndrewMultilingualNeural)</option>
+            <option value="vi-VN-HoaiMyNeural" selected>HoaiMy - VN (Nữ)</option>
+            <option value="vi-VN-NamMinhNeural">NamMinh - VN (Nam)</option>
+            <option value="en-US-AriaNeural">Aria - US (Nữ)</option>
+            <option value="en-US-AndrewMultilingualNeural">Andrew - US (Nam)</option>
           </select>
         </div>
         <button type="button" class="preview-btn" id="previewBtn">Nghe thử</button>
@@ -183,8 +184,7 @@
         </div>
       </div>
 
-      <textarea id="text" maxlength="15000">Chào bạn, đây là bản thu thử từ TTS Studio.
-Hôm nay chúng ta cùng kiểm tra độ tự nhiên của giọng đọc, nhịp ngắt nghỉ sau dấu phẩy, và cách kết thúc câu sau dấu chấm.
+      <textarea id="text" maxlength="15000">Chào bạn, đây là bản thu thử từ TTS Studio. Hôm nay chúng ta cùng kiểm tra độ tự nhiên của giọng đọc, nhịp ngắt nghỉ sau dấu phẩy, và cách kết thúc câu sau dấu chấm.
 Nếu cần làm podcast hoặc thuyết minh video, bạn có thể chỉnh tốc độ, cao độ và thời gian nghỉ ngay bên dưới.</textarea>
 
       <div class="meta">
@@ -246,7 +246,8 @@ Nếu cần làm podcast hoặc thuyết minh video, bạn có thể chỉnh t�
     <section class="card">
       <div class="history-head">
         <strong>Lịch sử gần đây</strong>
-        <div style="display:flex;gap:8px;">
+        <div style="display:flex;gap:8px;align-items:center;">
+          <input id="historySearch" placeholder="Tìm trong lịch sử..." style="width:190px;padding:5px 10px;font-size:12px;">
           <button class="secondary" id="toggleHistoryBtn" style="padding:5px 10px;font-size:12px;">Thu gọn</button>
           <button class="secondary" id="clearHistoryBtn" style="padding:5px 10px;font-size:12px;">Xóa</button>
         </div>
@@ -297,6 +298,18 @@ Nếu cần làm podcast hoặc thuyết minh video, bạn có thể chỉnh t�
     let allVoices = [];
     const previewCache = new Map();
 
+    // Định dạng giọng: HoaiMy - VN (Nữ)
+    const formatVoiceLabel = (v) => {
+      const shortName = v.ShortName || "";
+      const locale = v.Locale || "";
+      const region = (locale.split("-")[1] || locale || "").toUpperCase();
+      const baseName = shortName
+        .replace(/^[a-z]{2}-[A-Z]{2}-/, "")
+        .replace(/(Multilingual)?Neural$/i, "");
+      const gender = v.Gender === "Female" ? "Nữ" : v.Gender === "Male" ? "Nam" : (v.Gender || "");
+      return `${baseName || shortName} - ${region}${gender ? ` (${gender})` : ""}`;
+    };
+
     // API Modal & Key
     const apiModal = $("apiModal");
     const apiKeyInput = $("apiKey");
@@ -322,15 +335,12 @@ Nếu cần làm podcast hoặc thuyết minh video, bạn có thể chỉnh t�
     };
 
     const openApiModal = () => {
-      $("tabApiBtn").classList.add("active");
-      $("tabStudioBtn").classList.remove("active");
-      $("apiCodeBox").textContent = buildApiCode();
-      apiModal.classList.add("open");
+      $("tabApiBtn").classList.add("active"); $("tabStudioBtn").classList.remove("active");
+      $("apiCodeBox").textContent = buildApiCode(); apiModal.classList.add("open");
     };
     const closeApiModal = () => {
       apiModal.classList.remove("open");
-      $("tabStudioBtn").classList.add("active");
-      $("tabApiBtn").classList.remove("active");
+      $("tabStudioBtn").classList.add("active"); $("tabApiBtn").classList.remove("active");
     };
 
     $("tabApiBtn").onclick = openApiModal;
@@ -345,13 +355,11 @@ Nếu cần làm podcast hoặc thuyết minh video, bạn có thể chỉnh t�
     syncApiDot();
     apiKeyInput.addEventListener("input", () => {
       localStorage.setItem("tts_api_key", apiKeyInput.value.trim());
-      syncApiDot();
-      $("apiCodeBox").textContent = buildApiCode();
+      syncApiDot(); $("apiCodeBox").textContent = buildApiCode();
     });
     $("toggleKeyBtn").onclick = () => {
       const hidden = apiKeyInput.type === "password";
-      apiKeyInput.type = hidden ? "text" : "password";
-      $("toggleKeyBtn").textContent = hidden ? "Ẩn" : "Hiện";
+      apiKeyInput.type = hidden ? "text" : "password"; $("toggleKeyBtn").textContent = hidden ? "Ẩn" : "Hiện";
     };
     const copyText = async (val, btn) => {
       try { await navigator.clipboard.writeText(val); }
@@ -374,7 +382,8 @@ Nếu cần làm podcast hoặc thuyết minh video, bạn có thể chỉnh t�
       const paras = txt.trim() ? txt.trim().split(/\n\s*\n/).length : 0;
       const rateFactor = 1 + Number($("rate").value) / 100;
       const readSec = len ? Math.max(1, Math.round((len / 14) / Math.max(0.4, rateFactor))) : 0;
-      const procSec = len ? Math.max(2, Math.round(1.8 + len / 420)) : 0;
+      const chunks = Math.max(1, Math.ceil(len / 2400));
+      const procSec = len ? Math.max(2, Math.round(1.8 + len / 420 + (chunks - 1) * 2.5)) : 0;
       const doneAt = fmtClock(new Date(Date.now() + procSec * 1000));
 
       $("rateVal").textContent = `${$("rate").value}%`;
@@ -413,10 +422,8 @@ Nếu cần làm podcast hoặc thuyết minh video, bạn có thể chỉnh t�
     });
 
     $("insertPauseBtn").onclick = () => {
-      const ta = $("text");
-      const pos = ta.selectionStart ?? ta.value.length;
-      ta.value = `${ta.value.slice(0, pos)}\n\n${ta.value.slice(pos)}`;
-      syncTiming();
+      const ta = $("text"); const pos = ta.selectionStart ?? ta.value.length;
+      ta.value = `${ta.value.slice(0, pos)}\n\n${ta.value.slice(pos)}`; syncTiming();
     };
     $("clearTextBtn").onclick = () => { $("text").value = ""; syncTiming(); };
 
@@ -427,7 +434,7 @@ Nếu cần làm podcast hoặc thuyết minh video, bạn có thể chỉnh t�
       const current = select.value || "vi-VN-HoaiMyNeural";
       const list = locale ? allVoices.filter((v) => String(v.Locale || "").toLowerCase().startsWith(locale)) : allVoices;
       if (!list.length) return;
-      select.innerHTML = list.map((v) => `<option value="${v.ShortName}">${v.FriendlyName || v.ShortName} (${v.Gender || ""})</option>`).join("");
+      select.innerHTML = list.map((v) => `<option value="${v.ShortName}">${formatVoiceLabel(v)}</option>`).join("");
       select.value = list.some((v) => v.ShortName === current) ? current : list[0].ShortName;
     };
     (async () => {
@@ -446,6 +453,11 @@ Nếu cần làm podcast hoặc thuyết minh video, bạn có thể chỉnh t�
         btn.textContent = p.label;
         btn.onclick = () => {
           activePreset = p.id;
+          const locale = p.voice.slice(0, 5);
+          if ($("langFilter").value && $("langFilter").value !== locale) {
+            $("langFilter").value = locale;
+            renderVoiceOptions();
+          }
           $("voiceSelect").value = p.voice;
           $("rate").value = p.rate; $("pitch").value = p.pitch; $("volume").value = p.volume;
           $("commaPause").value = String(p.comma); $("periodPause").value = String(p.period);
@@ -458,13 +470,15 @@ Nếu cần làm podcast hoặc thuyết minh video, bạn có thể chỉnh t�
     // History
     const escapeHtml = (s) => String(s).replace(/[&<>"']/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
     const renderHistory = () => {
-      const items = JSON.parse(localStorage.getItem("tts_history") || "[]");
+      const q = ($("historySearch").value || "").trim().toLowerCase();
+      const raw = JSON.parse(localStorage.getItem("tts_history") || "[]");
+      const items = q ? raw.filter((it) => it.text.toLowerCase().includes(q) || it.voice.toLowerCase().includes(q)) : raw;
       $("historyList").innerHTML = items.length ? items.map((it, i) => `
         <div class="history-item" data-idx="${i}">
           <div>${escapeHtml(it.text.slice(0, 90))}</div>
           <small>${escapeHtml(it.voice)} · ${it.rate}% · ${it.pitch}Hz</small>
         </div>
-      `).join("") : '<small style="color:var(--muted)">Chưa có bản ghi nào.</small>';
+      `).join("") : '<small style="color:var(--muted)">Chưa có bản ghi phù hợp.</small>';
       document.querySelectorAll(".history-item").forEach((el) => {
         el.onclick = () => {
           const it = items[Number(el.dataset.idx)]; if (!it) return;
@@ -473,10 +487,10 @@ Nếu cần làm podcast hoặc thuyết minh video, bạn có thể chỉnh t�
         };
       });
     };
+    $("historySearch").addEventListener("input", renderHistory);
     $("toggleHistoryBtn").onclick = () => {
       const g = $("historyList"); const hide = g.style.display !== "none";
-      g.style.display = hide ? "none" : "grid";
-      $("toggleHistoryBtn").textContent = hide ? "Mở rộng" : "Thu gọn";
+      g.style.display = hide ? "none" : "grid"; $("toggleHistoryBtn").textContent = hide ? "Mở rộng" : "Thu gọn";
     };
     $("clearHistoryBtn").onclick = () => { localStorage.removeItem("tts_history"); renderHistory(); };
     $("resetBtn").onclick = () => {
@@ -484,7 +498,7 @@ Nếu cần làm podcast hoặc thuyết minh video, bạn có thể chỉnh t�
       $("commaPause").value = "300"; $("periodPause").value = "650"; syncTiming(); renderPresets();
     };
 
-    // SRT export (client-side)
+    // SRT export
     const fmtSrtTime = (sec) => {
       const ms = Math.max(0, Math.round(sec * 1000));
       const h = String(Math.floor(ms / 3600000)).padStart(2, "0");
@@ -500,8 +514,7 @@ Nếu cần làm podcast hoặc thuyết minh video, bạn có thể chỉnh t�
       const srt = lines.map((line, i) => {
         const dur = Math.max(1.2, line.length / (14 * rateFactor));
         const block = `${i + 1}\n${fmtSrtTime(cursor)} --> ${fmtSrtTime(cursor + dur)}\n${line}\n`;
-        cursor += dur + 0.35;
-        return block;
+        cursor += dur + 0.35; return block;
       }).join("\n");
       const url = URL.createObjectURL(new Blob([srt], { type: "text/plain;charset=utf-8" }));
       const a = document.createElement("a"); a.href = url; a.download = "tts_output.srt"; a.click();
@@ -535,7 +548,11 @@ Nếu cần làm podcast hoặc thuyết minh video, bạn có thể chỉnh t�
           headers: { "Content-Type": "application/json", "X-API-Key": apiKeyInput.value.trim() },
           body: JSON.stringify(payload),
         });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        if (!res.ok) {
+          let detail = `HTTP ${res.status}`;
+          try { const errJson = await res.json(); if (errJson.detail) detail += `: ${errJson.detail}`; } catch {}
+          throw new Error(detail);
+        }
         const blob = await res.blob();
         const url = URL.createObjectURL(blob);
         if (isPreview) {
@@ -547,7 +564,7 @@ Nếu cần làm podcast hoặc thuyết minh video, bạn có thể chỉnh t�
           $("downloadBtn").onclick = () => { const a = document.createElement("a"); a.href = lastBlobUrl; a.download = "tts_output.mp3"; a.click(); };
           const items = JSON.parse(localStorage.getItem("tts_history") || "[]");
           items.unshift({ text: textToRead, voice: payload.voice, rate: payload.rate, pitch: payload.pitch });
-          localStorage.setItem("tts_history", JSON.stringify(items.slice(0, 12)));
+          localStorage.setItem("tts_history", JSON.stringify(items.slice(0, 20)));
           renderHistory();
         }
         $("player").src = url; $("player").play().catch(() => {});
@@ -561,8 +578,17 @@ Nếu cần làm podcast hoặc thuyết minh video, bạn có thể chỉnh t�
     };
 
     $("previewBtn").onclick = () => {
-      const sample = $("text").value.trim().split(/[.!?\n]+/)[0] || "Xin chào, đây là giọng đọc thử nghiệm.";
-      requestTTS(sample.slice(0, 180), { isPreview: true });
+      const raw = $("text").value.trim();
+      if (!raw) return requestTTS("Chào bạn, đây là bản thu thử từ TTS Studio.", { isPreview: true });
+      const sentences = raw.match(/[^.!?\n]+[.!?\n]?/g) || [raw];
+      let sample = "";
+      for (const s of sentences) {
+        const candidate = (sample + " " + s.trim()).trim();
+        if (candidate.length > 380 && sample) break;
+        sample = candidate;
+        if (sample.length >= 180) break;
+      }
+      requestTTS((sample || raw).slice(0, 420), { isPreview: true });
     };
     $("generateBtn").onclick = () => {
       const t = $("text").value.trim();
